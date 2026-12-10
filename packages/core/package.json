@@ -1,0 +1,13 @@
+{
+  "name": "@chess-trainer/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dominio y casos de uso. Sin dependencias de frameworks ni de plataforma.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "@chess-trainer/trainer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fases 2 a 4: PWA de puzzles con rating Glicko-2, entrenador de aperturas con repetición espaciada y análisis de tus partidas de Chess.com.",
+  "scripts": {
+    "copy-engine": "tsx ../../scripts/copy-engine.ts public/engine",
+    "dev": "npm run copy-engine && vite",
+    "build": "npm run copy-engine && vite build",
+    "preview": "vite preview",
+    "icons": "tsx scripts/generate-icons.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chess-trainer/adapters": "*",
+    "@chess-trainer/core": "*",
+    "chessground": "9.2.1",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}

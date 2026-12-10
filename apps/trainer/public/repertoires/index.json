@@ -1,0 +1,23 @@
+[
+  {
+    "id": "londres",
+    "name": "Sistema Londres",
+    "color": "white",
+    "description": "Con blancas: 1.d4 y el alfil a f4 (Bf4), el mismo plan contra casi todo.",
+    "file": "londres.pgn"
+  },
+  {
+    "id": "caro-kann",
+    "name": "Caro-Kann",
+    "color": "black",
+    "description": "Con negras contra 1.e4: sólida y con planes claros.",
+    "file": "caro-kann.pgn"
+  },
+  {
+    "id": "eslava",
+    "name": "Defensa Eslava",
+    "color": "black",
+    "description": "Con negras contra 1.d4, incluido el Sistema Londres.",
+    "file": "eslava.pgn"
+  }
+]

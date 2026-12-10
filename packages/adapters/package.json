@@ -1,0 +1,23 @@
+{
+  "name": "@chess-trainer/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adaptadores de los puertos del núcleo: protocolo UCI, reglas con chess.js, PGN y archivos.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts",
+    "./browser": "./src/browser/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chess-trainer/core": "*",
+    "chess.js": "1.4.0",
+    "fzstd": "0.1.1"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9"
+  }
+}

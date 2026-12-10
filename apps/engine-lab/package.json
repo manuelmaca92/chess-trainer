@@ -1,0 +1,22 @@
+{
+  "name": "@chess-trainer/engine-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fase 0: mide el rendimiento de Stockfish WASM en el celular.",
+  "scripts": {
+    "copy-engine": "tsx ../../scripts/copy-engine.ts public/engine",
+    "dev": "npm run copy-engine && vite --host",
+    "build": "npm run copy-engine && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chess-trainer/adapters": "*",
+    "@chess-trainer/core": "*",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}

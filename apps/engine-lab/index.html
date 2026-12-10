@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Laboratorio del motor</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <p class="eyebrow">Fase 0 · Entrenador de ajedrez</p>
+        <h1>Laboratorio del motor</h1>
+        <p class="lede">
+          Mide cuánto rinde Stockfish en este teléfono para decidir qué puede calcular la app sin conexión.
+        </p>
+      </header>
+
+      <section class="card" aria-labelledby="device-title">
+        <h2 id="device-title">Este equipo</h2>
+        <dl id="device" class="facts"></dl>
+      </section>
+
+      <section class="card">
+        <button id="start" class="button" type="button">Iniciar prueba</button>
+        <p id="status" class="status" role="status">
+          Mantén la pantalla encendida y esta página en primer plano. Tarda menos de un minuto.
+        </p>
+      </section>
+
+      <section id="results-card" class="card" aria-labelledby="results-title" hidden>
+        <h2 id="results-title">Resultados por posición</h2>
+        <div class="table-scroll">
+          <table class="results">
+            <thead>
+              <tr>
+                <th scope="col">Posición</th>
+                <th scope="col" class="numeric">Prof.</th>
+                <th scope="col" class="numeric">Nodos/s</th>
+                <th scope="col" class="numeric">Tiempo</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="summary-card" class="card" aria-labelledby="verdict-title" hidden>
+        <p id="verdict-badge" class="badge"></p>
+        <h2 id="verdict-title"></h2>
+        <p id="verdict-detail" class="verdict-detail"></p>
+        <dl id="summary" class="facts"></dl>
+        <button id="copy" class="button button-secondary" type="button">Copiar resultados</button>
+        <textarea id="export" class="export" rows="6" readonly hidden aria-label="Resultados en JSON"></textarea>
+      </section>
+
+      <footer class="app-footer">
+        Usa Stockfish 19 lite (WASM, un hilo) · Licencia GPL-3.0 en
+        <a href="./engine/COPYING.txt">engine/COPYING.txt</a>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

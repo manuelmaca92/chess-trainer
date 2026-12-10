@@ -1,0 +1,468 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5f6670;
+  --border: #e3e1dc;
+  --accent: #2f6f4f;
+  --accent-text: #ffffff;
+  --success: #2f6f4f;
+  --danger: #a63d32;
+  --radius: 14px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --surface: #1e2125;
+    --text: #e8e6e3;
+    --muted: #a0a6ad;
+    --border: #2e3238;
+    --accent: #6fbf8f;
+    --accent-text: #0e1a13;
+    --success: #6fbf8f;
+    --danger: #ee8a7e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Sin esto, una regla como `display: grid` anula el atributo hidden y el elemento sigue visible. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(1.5rem, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 0.75rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.rating {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  text-align: right;
+}
+
+.rating-label {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.rating-value {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-delta[data-trend='up'] {
+  color: var(--success);
+}
+
+.rating-delta[data-trend='down'] {
+  color: var(--danger);
+}
+
+.rating-delta[data-trend='none'] {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.stats,
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.levels {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.level {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.level span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.level:hover,
+.level:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.trainer {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.board {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  touch-action: none;
+}
+
+/*
+ * Coordenadas dentro del tablero: las de chessground se dibujan por fuera (pensadas para escritorio)
+ * y en el celular sobresalen del borde y ensanchan la página.
+ */
+.board coords {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.board coords.files {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+}
+
+.board coords.files coord {
+  padding: 0 3px 1px 0;
+  text-align: right;
+}
+
+.board coords.ranks {
+  left: 2px;
+  top: 0;
+}
+
+.board coords.ranks coord {
+  padding-top: 1px;
+  transform: none;
+}
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.status[data-kind='correct'],
+.status[data-kind='finished'] {
+  color: var(--success);
+}
+
+.status[data-kind='failed'],
+.status[data-kind='error'] {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Con tres botones en un celular, el principal baja a su propia fila en vez de partirse en dos líneas. */
+.actions .button {
+  flex-basis: 8rem;
+}
+
+.button {
+  flex: 1;
+  min-height: 3rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.details {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.details a {
+  color: inherit;
+}
+
+/* Pestañas de sección */
+.tabs {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.tab {
+  padding: 0.5rem;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tab[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.page,
+.screen {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* Aperturas: lista de repertorios */
+.repertoires {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.repertoire {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.repertoire h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.repertoire progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--accent);
+}
+
+.badge {
+  justify-self: start;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.button-small {
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.9rem;
+}
+
+.import {
+  margin-top: 1rem;
+}
+
+.import summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.import-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.field textarea,
+.field input[type='text'] {
+  width: 100%;
+  padding: 0.6rem;
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.field input[type='text'] {
+  font-family: inherit;
+}
+
+.colors {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.colors legend {
+  margin-bottom: 0.25rem;
+}
+
+.colors label {
+  color: var(--text);
+}
+
+.message {
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+}
+
+.message[data-kind='error'] {
+  color: var(--danger);
+}
+
+.message[data-kind='added'],
+.message[data-kind='removed'] {
+  color: var(--success);
+}
+
+/* Aperturas: práctica de una línea */
+.drill-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.drill-title {
+  font-size: 1.15rem;
+}
+
+.link-button {
+  padding: 0.4rem 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.moves {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.status[data-kind='learn'],
+.status[data-kind='line-done'] {
+  color: var(--success);
+}
+
+.status[data-kind='wrong'],
+.status[data-kind='retry'] {
+  color: var(--danger);
+}
+
+.promotion {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: 1rem;
+}
+
+.promotion::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.promotion-title {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.promotion-option {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 0.2rem;
+  font-size: 2.2rem;
+  line-height: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}

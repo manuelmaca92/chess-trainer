@@ -1,0 +1,239 @@
+# Entrenador de ajedrez
+
+PWA para celular que entrena con Stockfish. Este repositorio contiene las cinco fases acordadas:
+
+- **Fase 0 · Laboratorio del motor** (`apps/engine-lab`): página web que mide cuánto rinde Stockfish WASM en un teléfono real.
+- **Fase 1 · Generador de puzzles** (`apps/puzzle-generator`): CLI que analiza partidas en PGN con Stockfish y extrae puzzles con solución única.
+- **Fase 2 · Entrenador de puzzles** (`apps/trainer`): PWA instalable que funciona sin conexión, mide tu nivel con Glicko-2 y te da puzzles a tu medida, sacados de la base de puzzles de Lichess. Si fallas uno, puedes reintentarlo al momento.
+- **Fase 3 · Entrenador de aperturas** (`apps/trainer`, pestaña *Aperturas*): aprendes tu repertorio jugada a jugada y la app te lo repasa con repetición espaciada.
+- **Fase 4 · Tus partidas** (`apps/trainer`, pestaña *Mi juego*): trae tus partidas de Chess.com, las analiza con Stockfish en el propio celular, muestra en qué fallas y crea puzzles con tus errores.
+
+## Requisitos
+
+- Node.js 20.9 o más reciente. Se recomienda Node 22 o 24 LTS (ver [Notas](#notas)).
+- `npm install` en la raíz instala todos los paquetes del monorepo.
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run trainer` | Abre el entrenador (puzzles, aperturas y tus partidas) en `http://localhost:5174` (y en la red local) |
+| `npm run trainer:build` | Compila el entrenador a `apps/trainer/dist`, con el service worker para usarlo sin conexión |
+| `npm run trainer:preview` | Sirve la versión compilada en `http://localhost:4174` |
+| `npm run generate -- partidas.pgn` | Genera puzzles en `output/puzzles.json` |
+| `npm run lichess -- lichess_db_puzzle.csv.zst` | Elige una muestra de la base de puzzles de Lichess en `output/lichess-puzzles.json` |
+| `npm run bench -- --flavor lite-single` | Mide el motor en el PC con la variante del celular |
+| `npm run lab` | Abre el laboratorio del motor en `http://localhost:5173` (y en la red local) |
+| `npm run lab:build` | Compila el laboratorio a `apps/engine-lab/dist` (hosting estático) |
+| `npm run check` | Tipos, lint y pruebas unitarias |
+| `npm run test:e2e` | Pruebas de punta a punta con Stockfish real (~30 s) |
+
+`npm run generate -- --help`, `npm run lichess -- --help` y `npm run bench -- --help` muestran todas las opciones. Ctrl+C detiene la generación de forma ordenada y conserva los puzzles ya escritos.
+
+### Formato de los puzzles
+
+Es compatible con el de Lichess: `fen` es la posición **antes** del error del rival, `moves[0]` es ese error y el resto es la solución, alternando tu jugada y la respuesta del rival.
+
+```json
+{
+  "id": "1waxyma039xlbo",
+  "fen": "r1bb3r/pp2kppp/3Npn2/2B5/4p3/P4P2/1PPR2PP/2K2B1R b - - 4 15",
+  "moves": ["c8d7", "d6f5", "e7e8", "f5g7"],
+  "rating": 880,
+  "themes": ["mate", "mateIn2", "short", "middlegame"],
+  "source": { "gameId": "https://www.chess.com/game/live/…", "ply": 29 }
+}
+```
+
+## Entrenador de puzzles
+
+1. La primera vez eliges tu nivel aproximado (800, 1200, 1500 o 1900). Es solo el punto de partida.
+2. Cada puzzle empieza con el error del rival animado; luego juegas tú. Un toque en la pieza y otro en la casilla, o arrastrando.
+3. Cualquier jugada que dé mate resuelve el puzzle. La primera jugada equivocada lo da por fallado. Pedir la solución sin haber fallado también cuenta como fallo.
+4. Si fallas, puedes **reintentarlo** al momento, ver la solución o pasar al siguiente. Como en Chess.com, solo cuenta el primer intento: los reintentos no cambian el rating ni las estadísticas, y el puzzle fallado vuelve a salir más adelante para repasarlo.
+5. Tu rating se actualiza con **Glicko-2**: cada puzzle es un rival con el rating del puzzle. Mientras la desviación sea alta, el rating se muestra con `?` (provisional) y se mueve más rápido.
+6. El siguiente puzzle se busca cerca de tu rating (±100, luego ±200 y ±400). Primero salen los que no has visto; cuando se acaban, se repasan los que fallaste. Repetir un puzzle ya no cambia el rating.
+7. Dentro de ese rango pesan más los temas en los que más fallas (ataque doble, clavada, finales de torres…) y los puzzles de tus propias partidas.
+
+Todo se guarda en el propio teléfono (IndexedDB): no hay cuentas ni servidor.
+
+### De dónde salen los puzzles
+
+La app trae **8.499 puzzles** de la [base de puzzles de Lichess](https://database.lichess.org/#puzzles), que es de dominio público (CC0). Se eligieron de los 6,2 millones que tiene la base:
+
+- Solo puzzles **jugados al menos 500 veces**, con **valoración de 80 o más** (de −100 a 100) y un rating **fiable** (desviación de 80 o menos).
+- **200 por cada tramo de 50 puntos**, de 400 a 3000, para que haya de todos los niveles. Dentro de cada tramo la elección es al azar, pero repetible: el mismo archivo da siempre la misma muestra.
+
+El rating de esos puzzles está calibrado con millones de intentos reales, así que tu rating de puzzles es comparable con el de Lichess (no con el de Chess.com, que usa otra escala). Los temas de Lichess (ataque doble, clavada, desviación, mate del pasillo, tipos de final…) se muestran en español al terminar cada puzzle.
+
+Para cambiar la muestra, descarga `lichess_db_puzzle.csv.zst` (unos 311 MB) y ejecuta, desde la raíz del repositorio:
+
+```sh
+npm run lichess -- lichess_db_puzzle.csv.zst --out apps/trainer/public/puzzles.json
+```
+
+Lee el archivo comprimido directamente, sin descomprimirlo en disco, y tarda menos de un minuto. `--per-bucket`, `--min-plays` y `--min-popularity` cambian el tamaño de la muestra y los filtros. También sirve la salida de `npm run generate`, aunque el rating de esos puzzles sale de una heurística sin calibrar.
+
+## Entrenador de aperturas
+
+Un repertorio es un árbol de líneas: en cada posición donde te toca, **tu jugada es una tarjeta** que hay que recordar. Las del rival las juega la app. Si dos líneas llegan a la misma posición por distinto orden de jugadas, comparten tarjeta.
+
+1. **Añade un repertorio**: uno de los de ejemplo (Sistema Londres con blancas; Caro-Kann y Eslava con negras) o el tuyo en PGN.
+2. **Aprender**: cada jugada nueva aparece con una flecha verde y la juegas tú. Si juegas otra, la app te lo dice y te la vuelve a pedir; aprendiendo no hay castigo.
+3. **Repasar**: cuando le toca a una jugada, la app te lleva a esa posición y te pregunta, ya sin flecha. Si fallas, ves la correcta con flecha, tienes que jugarla y esa jugada vuelve a empezar. Las jugadas que ya sabes y aún no tocan las juega la app para no hacerte perder tiempo.
+4. **Siguiente línea**: primero la línea con el repaso más atrasado; si no hay repasos pendientes, la siguiente con jugadas nuevas.
+
+### Repetición espaciada
+
+Cada jugada sube por una escalera de intervalos: **4 horas → 1 día → 3 días → 7 → 14 → 30 → 90 → 180 días**. Acertar la sube un peldaño y fallar la devuelve al primero. Para no acumular más repasos de los que puedes hacer, hay un límite de **15 jugadas nuevas cada 24 horas**; al llegar, la app lo dice y ofrece **Aprender más** si quieres seguir.
+
+### Importar un PGN
+
+Sirve un PGN con variantes entre paréntesis o varias partidas que empiecen en la misma posición, por ejemplo los capítulos de un **estudio de Lichess**: en el estudio, en la pestaña para compartir y exportar, descarga el PGN del estudio y elígelo en **Importar un PGN**, o pega el texto. Después indica si lo juegas con blancas o con negras.
+
+- Los capítulos de otra variante o que empiezan en otra posición se omiten, y la app dice cuántos.
+- Si en una misma posición el PGN tiene dos jugadas tuyas distintas, se queda con la primera que aparece y lo avisa.
+- Si una jugada no es legal, nada se guarda y el mensaje dice cuál es (y en qué capítulo).
+- Volver a importar el mismo PGN no duplica nada: el repertorio conserva su progreso.
+
+Los repertorios de ejemplo están en `apps/trainer/public/repertoires/` y se revisaron jugada a jugada con Stockfish. Una prueba comprueba que se lean sin errores ni conflictos, así que se pueden editar con tranquilidad.
+
+## Mi juego: tus partidas de Chess.com
+
+1. **Trae tus partidas**: escribe tu usuario de Chess.com. La app lee tus últimas 50 partidas con la API pública de Chess.com, que no pide contraseña. Las siguientes veces trae solo las nuevas. Si cambias de usuario, se borra lo del anterior.
+2. **Analiza**: Stockfish evalúa cada posición en el propio teléfono, con 100 mil nodos por posición y **como mucho 1 segundo**. Un iPhone reciente (unos 1,5 millones de nodos por segundo) o un PC llegan a los nodos en una fracción de segundo: una partida tarda de 10 a 20 segundos. Un celular lento se queda en el segundo: menos profundidad, pero suficiente para los errores claros y sin esperas de varios minutos por partida. Puedes pausar cuando quieras: cada partida se guarda al terminarla y luego se sigue donde quedó. Mientras analiza, la app mantiene la pantalla encendida (Wake Lock); déjala abierta, porque en segundo plano el navegador frena el motor.
+3. **Tu perfil** se actualiza con cada partida analizada:
+   - **Lo que más te cuesta**: los puntos débiles detectados, del más urgente al menos, cada uno con un consejo.
+   - **Resultados** por ritmo (con tu rating actual) y por color.
+   - **Aperturas que más juegas**, agrupadas por familia (los nombres son los de Chess.com).
+   - **Errores por fase**, **Reloj** y **Tus errores más caros**, con enlace a cada partida.
+   - **Dónde te sales de tu repertorio**: las posiciones de tus repertorios de la pestaña *Aperturas* en las que jugaste otra cosa.
+4. **Puzzles con tus partidas**: de cada partida salen hasta 2 puzzles, de tus errores o de los del rival, verificados igual que los del generador del PC: 1,5 millones de nodos por búsqueda, con un tope de 4 segundos para los celulares lentos. Se suman a la pestaña *Puzzles*.
+5. **Puzzles según tus debilidades**: dentro de la ventana de tu rating, unos puzzles salen más a menudo que otros. Pesan más los de tus partidas, los de la fase en la que más fallas en ellas y los de los temas en los que fallas más puzzles que tu media.
+
+### Cómo se mide
+
+- **Imprecisión, error y error grave**: tu probabilidad de ganar (la fórmula de Lichess) cae al menos 5, 10 o 15 puntos con tu jugada.
+- **Fases**: la apertura son las 10 primeras jugadas de cada bando. El final empieza cuando entre los dos quedan 26 puntos o menos en piezas que no son peones (por ejemplo, dos torres y un alfil cada uno).
+- **Apuro de tiempo**: te queda menos del 10 % del tiempo inicial, contando al menos 10 y como mucho 60 segundos.
+- **Puntos débiles**, con sus umbrales:
+  - una fase con al menos 30 jugadas tuyas y 1,3 veces tu media de errores;
+  - con apuro de tiempo, 1,5 veces los errores que cometes con tiempo (al menos 15 jugadas con apuro);
+  - al menos 2 derrotas por tiempo, que sean el 20 % o más de tus derrotas;
+  - errores graves con la partida ganada: 3 o más cada 10 partidas analizadas;
+  - una familia de aperturas con al menos 3 partidas en la que sacas el 35 % de los puntos o menos;
+  - salirte de tu repertorio.
+- **Salirte del repertorio** solo cuenta si en esa partida ya habías jugado alguna jugada del repertorio: abrir 1.e4 cuando tu repertorio empieza con 1.d4 es elegir otra apertura, no olvidarla.
+
+## Instalarlo en el celular
+
+El service worker y la instalación solo funcionan en un **contexto seguro** (HTTPS o `localhost`). Por la red local (`http://192.168.x.x:5174`) puedes jugar, pero el navegador no ofrece instalarla ni guardarla para usar sin conexión. Para eso:
+
+La app está publicada en **https://manuelmaca92.github.io/chess-trainer/**. Cada cambio que llega a `main` pasa por GitHub Actions (`.github/workflows/pages.yml`): tipos, lint y pruebas, compilación y publicación. Si una prueba falla, no se publica nada.
+
+1. Abre la dirección en el celular.
+2. Usa **Compartir → Agregar a inicio** (Safari o Chrome en iPhone) o **Agregar a la pantalla de inicio** (Chrome en Android).
+
+Para publicarla en otro hosting estático, `npm run trainer:build` y sube `apps/trainer/dist`. Todas las rutas son relativas, así que también funciona dentro de una subcarpeta.
+
+Cada compilación cambia el nombre de la caché, así que al publicar una versión nueva el teléfono la descarga entera y borra la anterior. Los repertorios de ejemplo y el motor (1,8 MB) van en esa caché: se pueden añadir repertorios y analizar partidas ya importadas sin conexión. Traer partidas nuevas sí necesita conexión.
+
+## Probar el laboratorio en tu celular
+
+1. Conecta el PC y el celular a la misma red Wi-Fi.
+2. Ejecuta `npm run lab`. Vite muestra una línea `Network: http://192.168.x.x:5173/`.
+3. La primera vez, Windows pregunta si permite que Node.js use la red: acepta solo para **redes privadas**. Si el celular no carga la página, revisa en *Configuración → Red e Internet* que tu Wi-Fi de casa esté marcada como red privada: si está como pública, la regla de Node.js no la cubre. Una VPN activa en el PC también puede bloquear la red local.
+4. Abre esa dirección en el navegador del celular y pulsa **Iniciar prueba**. Mantén la pantalla encendida.
+5. Pulsa **Copiar resultados** y envíate el JSON.
+6. **Si el resultado sale muy bajo** (decenas de miles de nodos por segundo), repite la prueba con la pantalla encendida, la página en primer plano y sin otras pestañas analizando. En un iPhone con iOS 27 la primera prueba dio 28 mil nodos por segundo y la segunda, en las mismas condiciones aparentes, 1,5 millones; no se sabe qué causó la diferencia.
+
+El entrenador se prueba igual: `npm run trainer` y la dirección `http://192.168.x.x:5174/`.
+
+Por la red local la página se sirve por HTTP, que el navegador no considera un contexto seguro. El motor funciona igual, pero la pantalla puede apagarse sola (no hay Wake Lock) y el portapapeles no está disponible: en ese caso la página muestra el texto seleccionado para que lo copies. Si publicas `apps/engine-lab/dist` en un hosting con HTTPS, ambas funciones vuelven a estar disponibles.
+
+El laboratorio usa la variante *lite single-threaded* de Stockfish 19 (1,8 MB): funciona en cualquier navegador moderno sin cabeceras especiales. Las variantes multihilo necesitan `SharedArrayBuffer`, que exige HTTPS y las cabeceras COOP/COEP.
+
+## Arquitectura
+
+Arquitectura limpia: las dependencias apuntan siempre hacia el núcleo.
+
+```text
+apps/                 Raíces de composición: arman las piezas y hablan con el usuario
+  puzzle-generator/   CLI en Node
+  engine-lab/         Página web (Vite)
+  trainer/            PWA de puzzles, aperturas y tus partidas (Vite + chessground)
+    src/training/     Puzzles: presenter y puertos de la vista, sin DOM
+    src/openings/     Aperturas: presenters de la lista y de la práctica, sin DOM
+    src/games/        Mi juego: presenter y puertos (vista, pantalla encendida), sin DOM
+    src/board/        Puerto del tablero y su estado
+    src/ui/           Vistas pasivas: DOM, tablero, pestañas, perfil, selector de coronación
+packages/adapters/    Implementan los puertos del núcleo con tecnología concreta
+  uci/                Protocolo UCI (sirve para cualquier transporte)
+  chessjs/            Reglas del ajedrez con chess.js
+  pgn/                Lectura de PGN: partidas (Chess.com) y repertorios con variantes (Lichess)
+  catalog/            Puzzles y biblioteca de repertorios: lectura y validación
+  lichess/            Base de puzzles de Lichess: traduce cada fila del CSV al dominio
+  chesscom/           API pública de Chess.com: traduce sus partidas al dominio
+  node/               Procesos, archivos (también .zst, sin herramientas externas): solo para Node
+  browser/            Web Worker, motor bajo demanda e IndexedDB: solo para el navegador
+packages/core/        Sin dependencias de plataforma ni de librerías
+  domain/             Ajedrez, evaluación del motor, reglas de un buen puzzle,
+                      Glicko-2, la partida de un puzzle (PuzzleRun) y, en openings/,
+                      el repertorio compilado (RepertoireBook), la repetición
+                      espaciada y la práctica de una línea (LineDrill); en games/,
+                      tus partidas, la calificación de tus jugadas, las
+                      estadísticas y las reglas que encuentran tus puntos débiles
+  application/        Casos de uso (GeneratePuzzles, StartTraining, PickNextPuzzle,
+                      ImportRepertoire, ChooseNextLine, ImportGames, AnalyzeGames,
+                      BuildWeaknessProfile…), la muestra de puzzles de otras
+                      fuentes (PuzzleSampler) y sus puertos
+```
+
+Estas reglas no dependen de la disciplina: las comprueban las herramientas.
+
+- El `tsconfig` de `core` no incluye tipos de Node ni del DOM.
+- ESLint prohíbe que el núcleo importe Node, chess.js, Stockfish o los adaptadores, y que el dominio importe la capa de aplicación.
+- ESLint también limita la complejidad, la longitud de las funciones y el número de parámetros, y prohíbe `console` fuera de los puntos de entrada.
+
+### Patrones principales
+
+| Patrón | Dónde |
+| --- | --- |
+| Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
+| Strategy | `SolverMovePolicy` (mate / ventaja), `DifficultyEstimator`, formatos JSON y JSONL, `PuzzleSelectionStrategy`, `PuzzleWeighting` (`WeaknessWeighting`), `ReviewScheduler` (escalera de intervalos), `LineSelectionStrategy` (repasos primero) |
+| Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale; los presenters solo la siguen |
+| Composite | `CompositeThemeDetector` reúne detectores de temas independientes; `CompositePuzzleCatalog` junta los puzzles incluidos con los de tus partidas |
+| Specification | Reglas de calidad (`ConvertsAdvantage`, `NotTrivialRecapture`) y de puntos débiles (`FindingRule`: `WeakPhaseRule`, `TimePressureRule`…) |
+| Builder | `SolutionWalk` construye la línea de solución jugada a jugada; `GameStatisticsBuilder` acumula partidas, análisis y desvíos |
+| Observer | `GenerationObserver` y `AnalysisObserver` informan del progreso sin acoplar el caso de uso a la interfaz |
+| Facade | `GeneratePuzzles` coordina escaneo, verificación, reglas y creación; `Training`, `OpeningsTrainer` y `GameInsights` reúnen los casos de uso de cada pestaña |
+| Factory | `createPuzzleGenerator`, `createPuzzleCrafter`, `createStockfishEngine`, `PuzzleFactory`, `createTraining`, `createOpeningsTrainer`, `createGameInsights` |
+| Anti-corruption layer | `ChessComGameMapper` traduce las partidas de Chess.com (códigos de resultado, ritmos, URL de aperturas, relojes del PGN) al modelo del dominio; `LichessPuzzleCsv` hace lo mismo con la base de puzzles de Lichess |
+| Iterator | `readTextLines` recorre un archivo de millones de líneas (comprimido o no) sin cargarlo en memoria; `bookChecks` recorre una partida contra tu repertorio |
+| Value Object | `Score`, `AnalysisLimit`, `UciMove`, `Glicko2Rating` |
+| Passive View | `BenchmarkPresenter`, `TrainerPresenter`, `RepertoireListPresenter`, `LineDrillPresenter` y `GamesPresenter` deciden; las vistas `Dom…` y `ChessgroundBoard` solo pintan |
+| Unit of Work | `TrainingRepository.recordAttempt` guarda el intento y el nuevo rating en una sola transacción; borrar un repertorio borra también su progreso; el análisis de una partida se guarda junto con sus puzzles, y cambiar de cuenta borra todo lo de la anterior en una sola transacción |
+| Migraciones versionadas | `ChessTrainerDatabase`: cada versión de la base de datos es un paso; un teléfono con la versión 1 (solo puzzles) pasa a la 3 sin perder nada |
+
+### Cómo se genera un puzzle
+
+1. **Pasada rápida**: cada posición de la partida se evalúa con pocos nodos (150 mil).
+2. **Detección de errores**: se marca la jugada que hace caer la probabilidad de ganar (fórmula de Lichess) por encima de un umbral.
+3. **Verificación profunda**: con MultiPV 2 y 1,5 millones de nodos se comprueba que la mejor respuesta sea **única**. La línea se recorre jugada a jugada hasta el mate o hasta una ventaja estable.
+4. **Reglas de calidad**: se descartan las ventajas que no ganan material y las recapturas triviales.
+5. **Temas y rating**: los temas salen de detectores independientes y el rating de una heurística (longitud, profundidad necesaria, jugada tranquila, sacrificio), todavía sin calibrar con datos reales.
+
+Los puzzles de tus partidas siguen los mismos pasos dentro del navegador (`PuzzleCrafter` es común a los dos caminos), con menos nodos para que el celular no tarde demasiado.
+
+## Notas
+
+- **Versión de Node.** Con Node 20.13 se fijaron versiones compatibles de Vite 6, Vitest 3, ESLint 9 y TypeScript 5.9. `npm audit` informa avisos (uno crítico en `tinypool`) en dependencias de desarrollo de Vitest, que no llegan a la app. Su corrección es Vitest 5, que necesita una versión de Node más reciente.
+- **Licencia de Stockfish.** Stockfish es GPL-3.0. El laboratorio y el entrenador publican su licencia en `engine/COPYING.txt` (`npm run trainer` y `npm run trainer:build` copian el motor desde el paquete `stockfish`). Si la app se distribuye, también debe ofrecer el código fuente del motor.
+- **Licencia de chessground.** El tablero del entrenador (chessground, de Lichess) también es GPL-3.0: si se publica la app, su código debe estar disponible bajo la misma licencia.
+- **Rating de los puzzles.** Los puzzles incluidos traen el rating de Lichess. Los que la app crea con tus partidas, y los de `npm run generate`, usan una heurística del generador todavía sin calibrar. El set anterior (49 puzzles generados con 219 partidas públicas de Chess.com) quedó en `output/chesscom-generated-puzzles.json`.
+- **Licencias de los puzzles y del descompresor.** La base de puzzles de Lichess es de dominio público (CC0); aun así, la app enlaza cada puzzle con su partida en lichess.org. `fzstd`, que lee los `.zst`, es MIT y solo lo usa el CLI.
+- **No se ve la versión nueva.** El service worker sirve primero lo que tiene en caché. Tras publicar cambios, la versión nueva se instala en la primera visita y se usa a partir de la siguiente vez que abres la app.
+- **Base de datos.** Puzzles, aperturas y tus partidas comparten la base de datos `chess-trainer` del navegador (versión 3). Borrar los datos del sitio en el navegador borra también el progreso, que no se guarda en ningún otro sitio.
+- **Privacidad.** A Chess.com solo se le envía el nombre de usuario, para pedir sus partidas públicas. El análisis se hace en el teléfono: las partidas no salen de él.
+- **Límites de Chess.com.** La app pide los meses de uno en uno, como recomienda Chess.com, y mira como mucho 24 meses hacia atrás. Si Chess.com pide esperar, la app lo dice y basta con volver a intentarlo en un momento.
+- **Notación.** Las jugadas se muestran en notación inglesa (`Bf4`, `Nf3`), la misma que usan los PGN de Chess.com y Lichess.

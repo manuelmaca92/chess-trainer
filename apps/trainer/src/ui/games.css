@@ -1,0 +1,82 @@
+/* Mi juego: tus partidas de Chess.com y tu perfil */
+.games-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.games-status {
+  margin-top: 0.75rem;
+}
+
+.games-progress {
+  width: 100%;
+  margin-top: 0.75rem;
+  accent-color: var(--accent);
+}
+
+.message[data-kind='imported'],
+.message[data-kind='analyzed'] {
+  color: var(--success);
+}
+
+.profile {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.profile-list,
+.findings {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-list a {
+  color: var(--accent);
+}
+
+.findings li {
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--danger);
+}
+
+.finding-detail,
+.finding-advice {
+  display: block;
+}
+
+.finding-advice {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.phase-table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase-table th,
+.phase-table td {
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.phase-table th:first-child,
+.phase-table td:first-child {
+  text-align: left;
+}
+
+.phase-table + .muted {
+  margin-top: 0.5rem;
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+apps/engine-lab/public/engine/
+apps/trainer/public/engine/
+output/
+*.log
+.claude/

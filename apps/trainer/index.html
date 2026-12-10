@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#2f6f4f" />
+    <meta name="description" content="Puzzles adaptados a tu nivel, entrenador de aperturas con repetición espaciada y análisis de tus partidas de Chess.com con Stockfish." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Entrenador de ajedrez</title>
+  </head>
+  <body>
+    <main class="app">
+      <nav class="tabs" aria-label="Secciones">
+        <a id="tab-puzzles" class="tab" href="#puzzles">Puzzles</a>
+        <a id="tab-openings" class="tab" href="#aperturas">Aperturas</a>
+        <a id="tab-games" class="tab" href="#mi-juego">Mi juego</a>
+      </nav>
+
+      <section id="page-puzzles" class="page" aria-label="Puzzles">
+        <header class="topbar">
+          <h1 class="brand">Puzzles</h1>
+          <div class="rating" aria-live="polite">
+            <span class="rating-label">Tu rating</span>
+            <strong id="rating" class="rating-value">—</strong>
+            <span id="rating-delta" class="rating-delta" hidden></span>
+          </div>
+        </header>
+        <p id="stats" class="stats"></p>
+
+        <section id="onboarding" class="card onboarding" aria-labelledby="onboarding-title" hidden>
+          <h2 id="onboarding-title">¿Cuál es tu nivel?</h2>
+          <p class="muted">Es solo el punto de partida: tu rating se ajusta con cada puzzle que resuelves o fallas.</p>
+          <div id="levels" class="levels"></div>
+        </section>
+
+        <section id="trainer" class="trainer" aria-label="Puzzle">
+          <div id="board" class="board"></div>
+          <p id="status" class="status" role="status">Cargando…</p>
+          <div class="actions">
+            <button id="solution" class="button button-secondary" type="button" hidden>Ver solución</button>
+            <button id="retry" class="button button-secondary" type="button" hidden>Reintentar</button>
+            <button id="next" class="button" type="button" hidden>Siguiente puzzle</button>
+          </div>
+          <p id="details" class="details" hidden></p>
+        </section>
+      </section>
+
+      <section id="page-openings" class="page" aria-label="Aperturas" hidden>
+        <div id="repertoire-list" class="screen">
+          <header class="topbar">
+            <h1 class="brand">Aperturas</h1>
+          </header>
+          <p class="muted">
+            Aprende tu repertorio jugada a jugada. La app te vuelve a preguntar cada jugada justo antes de que se te olvide:
+            a las 4 horas, al día siguiente, a los 3 días… y si fallas, vuelve a empezar.
+          </p>
+          <div id="repertoires" class="repertoires"></div>
+
+          <section class="card" aria-labelledby="add-title">
+            <h2 id="add-title">Añadir un repertorio</h2>
+            <div id="starters" class="levels"></div>
+            <details class="import">
+              <summary>Importar un PGN (por ejemplo, un estudio de Lichess)</summary>
+              <form id="import-form" class="import-form">
+                <label class="field">
+                  <span>Pega el PGN, con variantes si quieres</span>
+                  <textarea id="import-pgn" rows="6" required placeholder="1. e4 c6 2. d4 d5 3. e5 (3. Nc3 dxe4) 3... Bf5 *"></textarea>
+                </label>
+                <label class="field">
+                  <span>…o elige un archivo .pgn</span>
+                  <input id="import-file" type="file" accept=".pgn,text/plain" />
+                </label>
+                <label class="field">
+                  <span>Nombre</span>
+                  <input id="import-name" type="text" placeholder="Si lo dejas vacío, se toma del PGN" />
+                </label>
+                <fieldset class="field colors">
+                  <legend>Juegas con</legend>
+                  <label><input type="radio" name="import-color" value="white" checked /> Blancas</label>
+                  <label><input type="radio" name="import-color" value="black" /> Negras</label>
+                </fieldset>
+                <button class="button" type="submit">Importar</button>
+              </form>
+            </details>
+            <p id="library-message" class="message" role="status" hidden></p>
+          </section>
+        </div>
+
+        <div id="line-drill" class="screen trainer" hidden>
+          <header class="drill-header">
+            <button id="drill-back" class="link-button" type="button">← Repertorios</button>
+            <strong id="drill-title" class="drill-title"></strong>
+          </header>
+          <p id="drill-stats" class="stats"></p>
+          <div id="opening-board" class="board"></div>
+          <p id="drill-status" class="status" role="status"></p>
+          <p id="drill-moves" class="moves"></p>
+          <div class="actions">
+            <button id="drill-learn-more" class="button button-secondary" type="button" hidden>Aprender más</button>
+            <button id="drill-next" class="button" type="button" hidden>Siguiente línea</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-games" class="page" aria-label="Mi juego" hidden>
+        <header class="topbar">
+          <h1 class="brand">Mi juego</h1>
+        </header>
+        <section class="card" aria-label="Tus partidas de Chess.com">
+          <form id="games-form" class="games-form">
+            <label class="field">
+              <span>Tu usuario de Chess.com</span>
+              <input id="games-username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Por ejemplo, hikaru" />
+            </label>
+            <button class="button" type="submit">Traer mis partidas</button>
+          </form>
+          <p class="muted small">Solo se leen tus partidas públicas: no hace falta contraseña.</p>
+          <p id="games-status" class="stats games-status"></p>
+          <div class="actions">
+            <button id="games-analyze" class="button" type="button" hidden>Analizar</button>
+            <button id="games-pause" class="button button-secondary" type="button" hidden>Pausar</button>
+          </div>
+          <progress id="games-progress" class="games-progress" max="1" value="0" hidden></progress>
+          <p id="games-message" class="message" role="status" hidden></p>
+        </section>
+        <div id="games-profile" class="profile"></div>
+      </section>
+    </main>
+    <dialog id="promotion" class="promotion" aria-label="Elige la pieza de coronación"></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

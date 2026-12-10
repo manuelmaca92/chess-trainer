@@ -1,0 +1,39 @@
+{
+  "name": "chess-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Entrenador de ajedrez para celulares (PWA) con Stockfish.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "generate": "npm run generate --workspace @chess-trainer/puzzle-generator --",
+    "bench": "npm run bench --workspace @chess-trainer/puzzle-generator --",
+    "lichess": "npm run lichess --workspace @chess-trainer/puzzle-generator --",
+    "lab": "npm run dev --workspace @chess-trainer/engine-lab",
+    "lab:build": "npm run build --workspace @chess-trainer/engine-lab",
+    "trainer": "npm run dev --workspace @chess-trainer/trainer",
+    "trainer:build": "npm run build --workspace @chess-trainer/trainer",
+    "trainer:preview": "npm run preview --workspace @chess-trainer/trainer"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "20.19.43",
+    "eslint": "9.39.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "3.2.7"
+  }
+}

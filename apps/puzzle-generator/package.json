@@ -1,0 +1,18 @@
+{
+  "name": "@chess-trainer/puzzle-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI que genera puzzles a partir de partidas en PGN usando Stockfish y elige muestras de la base de puzzles de Lichess.",
+  "scripts": {
+    "generate": "tsx src/generate.ts",
+    "bench": "tsx src/bench.ts",
+    "lichess": "tsx src/importLichess.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chess-trainer/adapters": "*",
+    "@chess-trainer/core": "*",
+    "stockfish": "19.0.1"
+  }
+}

@@ -22,6 +22,7 @@ import { GamesPresenter } from './games/GamesPresenter';
 import { LineDrillPresenter } from './openings/LineDrillPresenter';
 import { RepertoireListPresenter } from './openings/RepertoireListPresenter';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
+import { SoundingBoard } from './sound/SoundingBoard';
 import { TrainerPresenter } from './training/TrainerPresenter';
 import { ChessgroundBoard } from './ui/ChessgroundBoard';
 import { DomGamesView } from './ui/DomGamesView';
@@ -29,10 +30,13 @@ import { DomLineDrillView } from './ui/DomLineDrillView';
 import { DomRepertoireListView } from './ui/DomRepertoireListView';
 import { DomTrainerView } from './ui/DomTrainerView';
 import { element } from './ui/dom';
+import { LocalStorageSoundPreference } from './ui/LocalStorageSoundPreference';
 import { OpeningsScreens } from './ui/OpeningsScreens';
 import { PageNavigation } from './ui/PageNavigation';
 import { PromotionPicker } from './ui/PromotionPicker';
 import { ScreenWakeLock } from './ui/ScreenWakeLock';
+import { SoundToggle } from './ui/SoundToggle';
+import { WebAudioMoveSounds } from './ui/WebAudioMoveSounds';
 
 // Raíz de composición: aquí, y solo aquí, se eligen las implementaciones concretas de cada puerto.
 
@@ -40,6 +44,13 @@ const clock = { now: (): Date => new Date() };
 const positions = new ChessJsPositionFactory();
 const pause = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const assetUrl = (path: string): string => new URL(path, document.baseURI).href;
+const soundPreference = new LocalStorageSoundPreference();
+const sounds = new WebAudioMoveSounds(soundPreference);
+
+/** Tablero de chessground que además suena al mover las piezas. */
+function boardIn(id: string, promotions: PromotionPicker): SoundingBoard {
+  return new SoundingBoard(new ChessgroundBoard(element(id, HTMLDivElement), promotions), positions, sounds);
+}
 
 interface Stores {
   readonly database: IDBDatabase;
@@ -67,7 +78,7 @@ function startPuzzles(stores: Stores, insights: GameInsights, view: DomTrainerVi
     random: { next: () => Math.random() },
     focus: insights.focus,
   });
-  const board = new ChessgroundBoard(element('board', HTMLDivElement), promotions);
+  const board = boardIn('board', promotions);
   return new TrainerPresenter({ training, positions, view, board, pause }).start();
 }
 
@@ -81,7 +92,7 @@ function startOpenings(repository: IndexedDbOpeningsRepository, promotions: Prom
     clock,
   });
   const screens = new OpeningsScreens({ list: element('repertoire-list', HTMLElement), drill: element('line-drill', HTMLElement) });
-  const board = new ChessgroundBoard(element('opening-board', HTMLDivElement), promotions);
+  const board = boardIn('opening-board', promotions);
   const drill = new LineDrillPresenter({ trainer, view: new DomLineDrillView(screens), board, pause, onClose: () => void list.show() });
   const list = new RepertoireListPresenter({ trainer, view: new DomRepertoireListView(screens), onTrain: (id) => void drill.open(id) });
   drill.start();
@@ -101,6 +112,8 @@ async function main(): Promise<void> {
     },
     'puzzles',
   ).start();
+  sounds.unlockWith(document);
+  new SoundToggle(element('sound-toggle', HTMLButtonElement), soundPreference).start();
   const puzzleView = new DomTrainerView();
   try {
     const database = await openChessTrainerDatabase();

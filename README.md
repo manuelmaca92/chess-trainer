@@ -55,6 +55,8 @@ Es compatible con el de Lichess: `fen` es la posición **antes** del error del r
 6. El siguiente puzzle se busca cerca de tu rating (±100, luego ±200 y ±400). Primero salen los que no has visto; cuando se acaban, se repasan los que fallaste. Repetir un puzzle ya no cambia el rating.
 7. Dentro de ese rango pesan más los temas en los que más fallas (ataque doble, clavada, finales de torres…) y los puzzles de tus propias partidas.
 
+**Sonidos.** Cada jugada suena como una pieza de madera sobre el tablero, y las del rival un poco más graves. La captura, el enroque, el jaque y la coronación tienen su propio sonido. Suenan en los puzzles y en la práctica de aperturas, también al ver una solución. El altavoz de la barra superior los silencia y la app lo recuerda. Los sonidos se sintetizan en el momento con Web Audio, sin archivos que descargar, así que funcionan sin conexión. En iPhone el interruptor de silencio del teléfono también los apaga, y el primer sonido llega después del primer toque en la pantalla, porque el navegador no deja reproducir audio antes.
+
 Todo se guarda en el propio teléfono (IndexedDB): no hay cuentas ni servidor.
 
 ### De dónde salen los puzzles
@@ -166,6 +168,7 @@ apps/                 Raíces de composición: arman las piezas y hablan con el 
     src/openings/     Aperturas: presenters de la lista y de la práctica, sin DOM
     src/games/        Mi juego: presenter y puertos (vista, pantalla encendida), sin DOM
     src/board/        Puerto del tablero y su estado
+    src/sound/        Sonido de las jugadas: qué suena y el decorador del tablero
     src/ui/           Vistas pasivas: DOM, tablero, pestañas, perfil, selector de coronación
 packages/adapters/    Implementan los puertos del núcleo con tecnología concreta
   uci/                Protocolo UCI (sirve para cualquier transporte)
@@ -202,6 +205,7 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 | Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
 | Strategy | `SolverMovePolicy` (mate / ventaja), `DifficultyEstimator`, formatos JSON y JSONL, `PuzzleSelectionStrategy`, `PuzzleWeighting` (`WeaknessWeighting`), `ReviewScheduler` (escalera de intervalos), `LineSelectionStrategy` (repasos primero) |
 | Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale; los presenters solo la siguen |
+| Decorator | `SoundingBoard` envuelve cualquier tablero: dibuja lo mismo y, si lo nuevo es una jugada, la hace sonar. Los presenters no saben que hay sonido |
 | Composite | `CompositeThemeDetector` reúne detectores de temas independientes; `CompositePuzzleCatalog` junta los puzzles incluidos con los de tus partidas |
 | Specification | Reglas de calidad (`ConvertsAdvantage`, `NotTrivialRecapture`) y de puntos débiles (`FindingRule`: `WeakPhaseRule`, `TimePressureRule`…) |
 | Builder | `SolutionWalk` construye la línea de solución jugada a jugada; `GameStatisticsBuilder` acumula partidas, análisis y desvíos |

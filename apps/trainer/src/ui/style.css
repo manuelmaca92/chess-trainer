@@ -256,8 +256,7 @@ body {
 /* Pestañas de sección */
 .tabs {
   display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   gap: 0.25rem;
   padding: 0.25rem;
   background: var(--surface);
@@ -282,6 +281,30 @@ body {
 .tab:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 2px;
+}
+
+/* Sonido de las jugadas: altavoz con ondas si está activo, con una X si está en silencio. */
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sound-toggle:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.sound-toggle[data-sound='on'] .sound-muted,
+.sound-toggle[data-sound='off'] .sound-waves {
+  display: none;
 }
 
 .page,

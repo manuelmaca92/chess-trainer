@@ -24,6 +24,7 @@ import { RepertoireListPresenter } from './openings/RepertoireListPresenter';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { SoundingBoard } from './sound/SoundingBoard';
 import { TrainerPresenter } from './training/TrainerPresenter';
+import { AudioSampleBank } from './ui/AudioSampleBank';
 import { ChessgroundBoard } from './ui/ChessgroundBoard';
 import { DomGamesView } from './ui/DomGamesView';
 import { DomLineDrillView } from './ui/DomLineDrillView';
@@ -34,9 +35,9 @@ import { LocalStorageSoundPreference } from './ui/LocalStorageSoundPreference';
 import { OpeningsScreens } from './ui/OpeningsScreens';
 import { PageNavigation } from './ui/PageNavigation';
 import { PromotionPicker } from './ui/PromotionPicker';
+import { SampledMoveSounds } from './ui/SampledMoveSounds';
 import { ScreenWakeLock } from './ui/ScreenWakeLock';
 import { SoundToggle } from './ui/SoundToggle';
-import { WebAudioMoveSounds } from './ui/WebAudioMoveSounds';
 
 // Raíz de composición: aquí, y solo aquí, se eligen las implementaciones concretas de cada puerto.
 
@@ -45,7 +46,8 @@ const positions = new ChessJsPositionFactory();
 const pause = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const assetUrl = (path: string): string => new URL(path, document.baseURI).href;
 const soundPreference = new LocalStorageSoundPreference();
-const sounds = new WebAudioMoveSounds(soundPreference);
+const soundSamples = new AudioSampleBank((sample) => assetUrl(`sounds/${sample}.wav`));
+const sounds = new SampledMoveSounds(soundPreference, soundSamples);
 
 /** Tablero de chessground que además suena al mover las piezas. */
 function boardIn(id: string, promotions: PromotionPicker): SoundingBoard {
@@ -112,6 +114,7 @@ async function main(): Promise<void> {
     },
     'puzzles',
   ).start();
+  soundSamples.prefetch();
   sounds.unlockWith(document);
   new SoundToggle(element('sound-toggle', HTMLButtonElement), soundPreference).start();
   const puzzleView = new DomTrainerView();

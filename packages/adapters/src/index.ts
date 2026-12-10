@@ -11,6 +11,8 @@ export type { CloseListener, LineListener, UciTransport, Unsubscribe } from './u
 export { FetchPuzzleCatalog, type Fetcher } from './catalog/FetchPuzzleCatalog';
 export { PuzzleFormatError, parsePuzzleCollection, type ParsedPuzzles } from './catalog/PuzzleJsonParser';
 export { FetchRepertoireLibrary, LibraryFormatError } from './catalog/FetchRepertoireLibrary';
+export { FetchOpeningCatalog } from './catalog/FetchOpeningCatalog';
+export { OpeningCatalogFormatError, parseOpenings, serializeOpenings } from './catalog/OpeningCatalogJson';
 export { PgnRepertoireParser } from './pgn/PgnRepertoireParser';
 export { PgnMoveTree, RepertoireFormatError, tokenizeMovetext, type MovetextToken } from './pgn/PgnMoveTree';
 export * from './chesscom/index';

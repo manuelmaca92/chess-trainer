@@ -1,4 +1,5 @@
 import type { RepertoireSummary } from '@chess-trainer/core';
+import { openingLabel } from '../openings/openingNames';
 import type { DrillStatus, LineDrillView } from '../openings/OpeningsPorts';
 import { element } from './dom';
 import { formatDue } from './formatDue';
@@ -65,7 +66,7 @@ export class DomLineDrillView implements LineDrillView {
   }
 
   showSummary(summary: RepertoireSummary): void {
-    this.title.textContent = summary.name;
+    this.title.textContent = openingLabel(summary.name);
     this.stats.textContent = `${summary.due} para repasar · ${summary.fresh} nuevas · ${summary.learned} de ${summary.moves} aprendidas`;
   }
 

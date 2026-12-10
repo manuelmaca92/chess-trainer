@@ -1,4 +1,4 @@
-import type { Color, ImportResult, LibraryEntry, RepertoireSummary } from '@chess-trainer/core';
+import type { Color, Fen, ImportResult, LibraryEntry, RepertoireSummary, UciMove } from '@chess-trainer/core';
 
 export interface ImportRequest {
   readonly pgn: string;
@@ -17,11 +17,63 @@ export interface RepertoireListView {
   onTrain(handler: (repertoireId: string) => void): void;
   /** La vista pide confirmación antes de avisar: borrar no se puede deshacer. */
   onRemove(handler: (repertoireId: string) => void): void;
-  onAddStarter(handler: (entryId: string) => void): void;
   onImport(handler: (request: ImportRequest) => void): void;
   open(): void;
-  showRepertoires(repertoires: readonly RepertoireSummary[], starters: readonly LibraryEntry[]): void;
+  showRepertoires(repertoires: readonly RepertoireSummary[]): void;
   showMessage(message: LibraryMessage): void;
+}
+
+/** Una apertura del catálogo tal como se muestra en una lista. */
+export interface OpeningItem {
+  /** El nombre del catálogo, que la identifica. */
+  readonly name: string;
+  /** El nombre para mostrar, en español si se conoce la familia. */
+  readonly label: string;
+  readonly eco: string;
+  /** Líneas del catálogo que reúne (la principal y sus subvariantes). */
+  readonly lines: number;
+  /** El bando que suele elegirla. */
+  readonly color: Color;
+}
+
+export interface ExplorerList {
+  readonly color: Color;
+  readonly query: string;
+  /** Repertorios listos (más completos, revisados con Stockfish) del color elegido; vacío al buscar. */
+  readonly starters: readonly LibraryEntry[];
+  readonly items: readonly OpeningItem[];
+  /** Cuántas aperturas coinciden en total: al buscar, la lista muestra solo las primeras. */
+  readonly total: number;
+}
+
+/** La ficha de una apertura: su posición, sus jugadas y sus variantes. */
+export interface OpeningPreview {
+  readonly item: OpeningItem;
+  /** La posición al final de la línea principal y la última jugada, para el tablero. */
+  readonly fen: Fen;
+  readonly lastMove: UciMove;
+  /** "1. e4 c5 2. Nf3 d6". */
+  readonly moves: string;
+  readonly variations: readonly OpeningItem[];
+}
+
+export type ExplorerMessage =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'working' }
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'error'; readonly message: string };
+
+/** Passive View del explorador de aperturas: la lista (por color o buscando) y la ficha de cada una. */
+export interface OpeningExplorerView {
+  onColorChange(handler: (color: Color) => void): void;
+  onSearch(handler: (query: string) => void): void;
+  onOpen(handler: (name: string) => void): void;
+  onLearn(handler: (name: string, color: Color) => void): void;
+  onLearnStarter(handler: (entryId: string) => void): void;
+  onBack(handler: () => void): void;
+  showList(list: ExplorerList): void;
+  showPreview(preview: OpeningPreview): void;
+  showMessage(message: ExplorerMessage): void;
 }
 
 export type DrillStatus =

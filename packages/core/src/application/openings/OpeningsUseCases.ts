@@ -1,6 +1,6 @@
 import type { Color } from '../../domain/chess/Color';
 import { LineDrill, type DrillGrade, type DrillOutcome } from '../../domain/openings/LineDrill';
-import { repertoireIdOf, type Repertoire } from '../../domain/openings/Repertoire';
+import { repertoireIdOf, type Repertoire, type RepertoireDraft } from '../../domain/openings/Repertoire';
 import { drillModeOf, summarizeRepertoire, type RepertoireSummary } from '../../domain/openings/RepertoireProgress';
 import type { ReviewSchedule, ReviewScheduler } from '../../domain/openings/SpacedRepetition';
 import type { Clock } from '../ports/Clock';
@@ -52,24 +52,35 @@ export class EmptyRepertoireError extends Error {
   }
 }
 
-/** Lee un PGN, lo valida y lo guarda. Importar el mismo contenido otra vez conserva el progreso. */
+/**
+ * Valida y guarda un repertorio, venga de donde venga (un PGN, el catálogo de aperturas…). Como el id
+ * depende del contenido, guardar otra vez lo mismo conserva el progreso.
+ */
+export class RepertoireSaver {
+  constructor(private readonly context: OpeningsContext) {}
+
+  async save(draft: RepertoireDraft): Promise<RepertoireSummary> {
+    const { repertoires, reviews, books, clock } = this.context;
+    const repertoire: Repertoire = { ...draft, id: repertoireIdOf(draft), createdAt: clock.now().toISOString() };
+    const book = books.compile(repertoire);
+    if (book.cards.size === 0) throw new EmptyRepertoireError(draft.color);
+    await repertoires.save(repertoire);
+    books.remember(book);
+    return summarizeRepertoire(book, await progressOf(reviews, repertoire.id), clock.now());
+  }
+}
+
+/** Lee un PGN y lo guarda como repertorio. */
 export class ImportRepertoire {
   constructor(
-    private readonly context: OpeningsContext,
+    private readonly saver: RepertoireSaver,
     private readonly parser: RepertoireParser,
   ) {}
 
   async execute(text: string, options: ImportOptions): Promise<ImportResult> {
-    const { repertoires, reviews, books, clock } = this.context;
     const parsed = this.parser.parse(text);
     const name = firstNonBlank(options.name, parsed.suggestedName) ?? DEFAULT_NAME;
-    const draft = { name, color: options.color, startFen: parsed.startFen, lines: parsed.lines };
-    const repertoire: Repertoire = { ...draft, id: repertoireIdOf(draft), createdAt: clock.now().toISOString() };
-    const book = books.compile(repertoire);
-    if (book.cards.size === 0) throw new EmptyRepertoireError(options.color);
-    await repertoires.save(repertoire);
-    books.remember(book);
-    const summary = summarizeRepertoire(book, await progressOf(reviews, repertoire.id), clock.now());
+    const summary = await this.saver.save({ name, color: options.color, startFen: parsed.startFen, lines: parsed.lines });
     return { summary, skippedChapters: parsed.skippedChapters };
   }
 }

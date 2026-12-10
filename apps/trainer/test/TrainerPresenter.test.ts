@@ -3,6 +3,7 @@ import { toUciMove, type Puzzle, type RatingChange, type Training, type Training
 import { describe, expect, it } from 'vitest';
 import { TrainerPresenter } from '../src/training/TrainerPresenter';
 import type { BoardState, BoardView } from '../src/board/BoardView';
+import type { HistoryStep, MoveNavigation } from '../src/board/PositionHistory';
 import type { StartingLevel, TrainerStatus, TrainerView } from '../src/training/TrainerPorts';
 
 /** Mate en 2 real, sacado de una partida: tras 15...Ad7?, 16.Cf5+ Re8 17.Cxg7#. */
@@ -53,15 +54,17 @@ class FakeView implements TrainerView {
   chooseLevel: (rating: number) => void = () => undefined;
   next: () => void = () => undefined;
   solution: () => void = () => undefined;
-  retry: () => void = () => undefined;
+  navigate: (step: HistoryStep) => void = () => undefined;
+  navigation: MoveNavigation | undefined;
 
   onLevelChosen = (handler: (rating: number) => void): void => void (this.chooseLevel = handler);
   onNext = (handler: () => void): void => void (this.next = handler);
   onShowSolution = (handler: () => void): void => void (this.solution = handler);
-  onRetry = (handler: () => void): void => void (this.retry = handler);
+  onNavigate = (handler: (step: HistoryStep) => void): void => void (this.navigate = handler);
   showOnboarding = (levels: readonly StartingLevel[]): void => void (this.levels = levels);
   showSummary = (): void => undefined;
   showStatus = (status: TrainerStatus): void => void this.statuses.push(status);
+  showNavigation = (navigation: MoveNavigation | undefined): void => void (this.navigation = navigation);
 
   get last(): TrainerStatus | undefined {
     return this.statuses.at(-1);
@@ -105,7 +108,7 @@ describe('TrainerPresenter', () => {
     await settle();
 
     expect(training.started).toBe(1200);
-    expect(view.last).toEqual({ kind: 'your-turn', color: 'white', retry: false });
+    expect(view.last).toEqual({ kind: 'your-turn', color: 'white' });
     expect(board.last).toMatchObject({ orientation: 'white', lastMove: 'c8d7', turn: 'white' });
     expect(board.last?.legalMoves).toContain('d6f5');
   });
@@ -121,24 +124,71 @@ describe('TrainerPresenter', () => {
 
     board.play('f5g7');
     await settle();
-    expect(view.last).toMatchObject({ kind: 'finished', solved: true });
+    expect(view.last).toMatchObject({ kind: 'solved', change: { rated: true } });
     expect(board.last).toMatchObject({ lastMove: 'f5g7', check: true, legalMoves: [] });
     expect(training.recorded).toEqual([true]);
   });
 
-  it('una jugada equivocada cuenta como fallo y la solución se puede ver después', async () => {
+  it('una jugada equivocada avisa y vuelve a la posición, lista para probar otra sin pulsar nada', async () => {
     const training = new FakeTraining([MATE_IN_TWO]);
     const { view, board } = await startTrainer(training);
 
     board.play('a3a4');
     await settle();
-    expect(view.last).toMatchObject({ kind: 'finished', solved: false });
-    expect(board.last).toMatchObject({ lastMove: undefined, legalMoves: [] });
+
+    expect(view.last).toMatchObject({ kind: 'wrong', change: { rated: true } });
+    expect(board.renders.at(-2)).toMatchObject({ lastMove: 'a3a4', legalMoves: [] });
+    expect(board.last).toMatchObject({ lastMove: 'c8d7', turn: 'white' });
+    expect(board.last?.legalMoves).toContain('d6f5');
+    expect(training.recorded).toEqual([false]);
+  });
+
+  it('solo el primer error cuenta para el rating, aunque después se resuelva', async () => {
+    const training = new FakeTraining([MATE_IN_TWO]);
+    const { view, board } = await startTrainer(training);
+    board.play('a3a4');
+    await settle();
+
+    board.play('b2b3');
+    await settle();
+    expect(view.last).toEqual({ kind: 'wrong', change: undefined });
+    board.play('d6f5');
+    await settle();
+    board.play('f5g7');
+    await settle();
+
+    expect(view.last).toMatchObject({ kind: 'solved', change: undefined });
+    expect(training.recorded).toEqual([false]);
+  });
+
+  it('un error a mitad del puzzle deja en el tablero lo ya acertado', async () => {
+    const training = new FakeTraining([MATE_IN_TWO]);
+    const { view, board } = await startTrainer(training);
+    board.play('d6f5');
+    await settle();
+
+    board.play('a3a4');
+    await settle();
+
+    expect(board.last).toMatchObject({ lastMove: 'e7e8', turn: 'white' });
+    expect(board.last?.legalMoves).toContain('f5g7');
+    board.play('f5g7');
+    await settle();
+    expect(view.last).toMatchObject({ kind: 'solved' });
+  });
+
+  it('la solución se puede ver después de un error sin volver a contar el fallo', async () => {
+    const training = new FakeTraining([MATE_IN_TWO]);
+    const { view, board } = await startTrainer(training);
+    board.play('a3a4');
+    await settle();
 
     view.solution();
     await settle();
+
     expect(board.renders.slice(-3).map((state) => state.lastMove)).toEqual(['d6f5', 'e7e8', 'f5g7']);
-    expect(view.last).toMatchObject({ kind: 'solution' });
+    expect(board.last?.legalMoves).toEqual([]);
+    expect(view.last).toMatchObject({ kind: 'solution', change: undefined });
     expect(training.recorded).toEqual([false]);
   });
 
@@ -150,7 +200,7 @@ describe('TrainerPresenter', () => {
     await settle();
 
     expect(training.recorded).toEqual([false]);
-    expect(view.last).toMatchObject({ kind: 'solution' });
+    expect(view.last).toMatchObject({ kind: 'solution', change: { rated: true } });
   });
 
   it('avisa cuando no quedan puzzles y muestra los errores', async () => {
@@ -162,68 +212,64 @@ describe('TrainerPresenter', () => {
     expect(withError.view.last).toMatchObject({ kind: 'error' });
   });
 
-  it('un puzzle fallado se puede reintentar al momento sin que cuente para el rating', async () => {
+  it('las flechas recorren las jugadas y solo se juega en la última posición', async () => {
     const training = new FakeTraining([MATE_IN_TWO]);
     const { view, board } = await startTrainer(training);
-    board.play('a3a4');
-    await settle();
+    expect(view.navigation).toEqual({ move: '15… Bd7', canGoBack: true, canGoForward: false });
 
-    view.retry();
+    view.navigate('previous');
     await settle();
-    expect(view.last).toEqual({ kind: 'your-turn', color: 'white', retry: true });
-    expect(board.last).toMatchObject({ lastMove: 'c8d7', turn: 'white' });
-
+    expect(view.navigation).toEqual({ move: undefined, canGoBack: false, canGoForward: true });
+    expect(board.last).toMatchObject({ fen: MATE_IN_TWO.fen, lastMove: undefined, legalMoves: [] });
     board.play('d6f5');
     await settle();
-    board.play('f5g7');
+    expect(view.last).toEqual({ kind: 'your-turn', color: 'white' });
+
+    view.navigate('last');
     await settle();
-    expect(view.last).toMatchObject({ kind: 'retry-finished', solved: true });
-    expect(training.recorded).toEqual([false]);
+    board.play('d6f5');
+    await settle();
+    expect(view.navigation).toEqual({ move: '16… Ke8', canGoBack: true, canGoForward: false });
+    view.navigate('first');
+    await settle();
+    view.navigate('next');
+    await settle();
+    view.navigate('next');
+    await settle();
+    expect(view.navigation?.move).toBe('16. Nf5+');
+    expect(board.last).toMatchObject({ lastMove: 'd6f5', legalMoves: [] });
   });
 
-  it('se puede reintentar después de ver la solución, y otra vez si se vuelve a fallar', async () => {
+  it('al terminar se repasa el puzzle entero, sin poder mover', async () => {
     const training = new FakeTraining([MATE_IN_TWO]);
     const { view, board } = await startTrainer(training);
-    board.play('a3a4');
-    await settle();
     view.solution();
     await settle();
+    expect(view.navigation).toEqual({ move: '17. Nxg7#', canGoBack: true, canGoForward: false });
 
-    view.retry();
+    view.navigate('previous');
     await settle();
-    board.play('a3a4');
-    await settle();
-    expect(view.last).toMatchObject({ kind: 'retry-finished', solved: false });
 
-    view.retry();
-    await settle();
-    expect(view.last).toEqual({ kind: 'your-turn', color: 'white', retry: true });
-    expect(training.recorded).toEqual([false]);
+    expect(view.navigation?.move).toBe('16… Ke8');
+    expect(board.last).toMatchObject({ lastMove: 'e7e8', legalMoves: [] });
   });
 
-  it('no se reintenta un puzzle resuelto, y el siguiente vuelve a contar para el rating', async () => {
+  it('el siguiente puzzle empieza de cero y vuelve a contar para el rating', async () => {
     const training = new FakeTraining([MATE_IN_TWO, MATE_IN_TWO]);
     const { view, board } = await startTrainer(training);
     board.play('a3a4');
     await settle();
-    view.retry();
-    await settle();
-    board.play('d6f5');
-    await settle();
-    board.play('f5g7');
-    await settle();
-
-    view.retry();
-    await settle();
-    expect(view.last).toMatchObject({ kind: 'retry-finished', solved: true });
 
     view.next();
     await settle();
-    expect(view.last).toEqual({ kind: 'your-turn', color: 'white', retry: false });
+    expect(view.last).toEqual({ kind: 'your-turn', color: 'white' });
+    expect(view.navigation).toEqual({ move: '15… Bd7', canGoBack: true, canGoForward: false });
     board.play('d6f5');
     await settle();
     board.play('f5g7');
     await settle();
+
+    expect(view.last).toMatchObject({ kind: 'solved', change: { rated: true } });
     expect(training.recorded).toEqual([false, true]);
   });
 });

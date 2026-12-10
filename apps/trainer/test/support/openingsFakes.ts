@@ -3,6 +3,8 @@ import {
   createOpeningsTrainer,
   type CardProgress,
   type LibraryEntry,
+  type NamedOpening,
+  type OpeningCatalogSource,
   type OpeningsTrainer,
   type Repertoire,
   type RepertoireLibrary,
@@ -69,14 +71,27 @@ export class StaticLibrary implements RepertoireLibrary {
   }
 }
 
+export class StaticCatalog implements OpeningCatalogSource {
+  constructor(private readonly openings: readonly NamedOpening[] = []) {}
+
+  list(): Promise<readonly NamedOpening[]> {
+    return Promise.resolve(this.openings);
+  }
+}
+
 /** El entrenador real (núcleo, chess.js y lector de PGN) con almacenamiento en memoria. */
-export function openingsTrainer(clock: FakeClock, library: RepertoireLibrary = new StaticLibrary()): OpeningsTrainer {
+export function openingsTrainer(
+  clock: FakeClock,
+  library: RepertoireLibrary = new StaticLibrary(),
+  catalog: OpeningCatalogSource = new StaticCatalog(),
+): OpeningsTrainer {
   const store = new MemoryStore();
   return createOpeningsTrainer({
     repertoires: store,
     reviews: store,
     parser: new PgnRepertoireParser(),
     library,
+    catalog,
     positions: new ChessJsPositionFactory(),
     clock,
   });

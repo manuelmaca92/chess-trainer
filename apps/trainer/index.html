@@ -45,10 +45,24 @@
 
         <section id="trainer" class="trainer" aria-label="Puzzle">
           <div id="board" class="board"></div>
+          <nav id="move-bar" class="move-bar" aria-label="Jugadas del puzzle" hidden>
+              <button class="move-bar-button" type="button" data-step="first" aria-label="Ir al principio" title="Ir al principio">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M18 6l-6 6 6 6"/></svg>
+              </button>
+              <button class="move-bar-button" type="button" data-step="previous" aria-label="Jugada anterior" title="Jugada anterior">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+              </button>
+              <span id="move-bar-label" class="move-bar-label" aria-live="polite"></span>
+              <button class="move-bar-button" type="button" data-step="next" aria-label="Jugada siguiente" title="Jugada siguiente">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+              <button class="move-bar-button" type="button" data-step="last" aria-label="Ir a la última jugada" title="Ir a la última jugada">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14M6 6l6 6-6 6"/></svg>
+              </button>
+          </nav>
           <p id="status" class="status" role="status">Cargando…</p>
           <div class="actions">
             <button id="solution" class="button button-secondary" type="button" hidden>Ver solución</button>
-            <button id="retry" class="button button-secondary" type="button" hidden>Reintentar</button>
             <button id="next" class="button" type="button" hidden>Siguiente puzzle</button>
           </div>
           <p id="details" class="details" hidden></p>
@@ -61,15 +75,33 @@
             <h1 class="brand">Aperturas</h1>
           </header>
           <p class="muted">
-            Aprende tu repertorio jugada a jugada. La app te vuelve a preguntar cada jugada justo antes de que se te olvide:
+            Aprende tus aperturas jugada a jugada. La app te vuelve a preguntar cada jugada justo antes de que se te olvide:
             a las 4 horas, al día siguiente, a los 3 días… y si fallas, vuelve a empezar.
           </p>
-          <div id="repertoires" class="repertoires"></div>
 
-          <section class="card" aria-labelledby="add-title">
-            <h2 id="add-title">Añadir un repertorio</h2>
-            <div id="starters" class="levels"></div>
-            <details class="import">
+          <section class="openings-section" aria-labelledby="mine-title">
+            <h2 id="mine-title" class="section-title">Tus repertorios</h2>
+            <div id="repertoires" class="repertoires"></div>
+          </section>
+
+          <section class="card explorer" aria-labelledby="explorer-title">
+            <h2 id="explorer-title">Todas las aperturas</h2>
+            <div class="segmented" role="group" aria-label="Aperturas que se eligen con">
+              <button class="segment" type="button" data-color="white" aria-pressed="true">♔ Con blancas</button>
+              <button class="segment" type="button" data-color="black" aria-pressed="false">♚ Con negras</button>
+            </div>
+            <label class="search">
+              <span class="visually-hidden">Buscar una apertura</span>
+              <input id="explorer-search" type="search" placeholder="Buscar: siciliana, Najdorf, B90…" autocomplete="off" spellcheck="false" />
+            </label>
+            <p id="explorer-message" class="message" role="status" hidden></p>
+            <div id="explorer-starters" class="explorer-starters" hidden></div>
+            <p id="explorer-summary" class="muted explorer-summary"></p>
+            <ul id="explorer-results" class="opening-list"></ul>
+          </section>
+
+          <section class="card" aria-label="Importar un repertorio">
+            <details class="import import-only">
               <summary>Importar un PGN (por ejemplo, un estudio de Lichess)</summary>
               <form id="import-form" class="import-form">
                 <label class="field">
@@ -93,6 +125,29 @@
               </form>
             </details>
             <p id="library-message" class="message" role="status" hidden></p>
+          </section>
+        </div>
+
+        <div id="opening-detail" class="screen" hidden>
+          <header class="drill-header">
+            <button id="detail-back" class="link-button" type="button">← Atrás</button>
+            <span id="detail-color" class="badge"></span>
+          </header>
+          <div class="detail-heading">
+            <h2 id="detail-title" class="detail-title"></h2>
+            <p id="detail-original" class="muted"></p>
+          </div>
+          <div id="detail-board" class="board board-preview"></div>
+          <p id="detail-moves" class="moves"></p>
+          <p id="detail-meta" class="muted detail-meta"></p>
+          <div class="actions">
+            <button id="detail-learn" class="button" type="button"></button>
+            <button id="detail-learn-other" class="button button-secondary" type="button"></button>
+          </div>
+          <p id="detail-message" class="message" role="status" hidden></p>
+          <section id="detail-variations-section" class="openings-section" aria-labelledby="detail-variations-title">
+            <h3 id="detail-variations-title" class="section-title">Variantes</h3>
+            <ul id="detail-variations" class="opening-list"></ul>
           </section>
         </div>
 

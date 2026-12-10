@@ -1,0 +1,203 @@
+/* Aperturas: tus repertorios, el explorador del catálogo y la ficha de cada apertura. */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.openings-section,
+.explorer,
+.explorer-starters,
+.detail-heading {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.empty {
+  padding: 0.25rem 0;
+}
+
+.import-only {
+  margin-top: 0;
+}
+
+/* Tus repertorios */
+.repertoire {
+  position: relative;
+}
+
+.repertoire-original {
+  font-size: 0.85rem;
+}
+
+.due-chip {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent);
+}
+
+/* Explorador: con blancas / con negras */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.segment {
+  padding: 0.55rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.segment[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--accent);
+}
+
+.segment:focus-visible,
+.opening-row:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.search input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.search input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.explorer .message {
+  margin: 0;
+}
+
+.explorer-starters .muted,
+.explorer-summary {
+  font-size: 0.9rem;
+}
+
+/* Lista de aperturas */
+.opening-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opening-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.opening-row:hover {
+  border-color: var(--accent);
+}
+
+.opening-piece {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  border-radius: 8px;
+}
+
+.opening-piece-white {
+  color: #1f2328;
+  background: #f1eee6;
+  border: 1px solid #d8d3c6;
+}
+
+.opening-piece-black {
+  color: #f1eee6;
+  background: #2b2f35;
+  border: 1px solid #2b2f35;
+}
+
+.opening-text {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.opening-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.opening-original,
+.opening-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.opening-chevron {
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+/* Ficha de una apertura */
+.detail-heading {
+  gap: 0.1rem;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.board-preview {
+  justify-self: center;
+  max-width: 26rem;
+  touch-action: auto;
+}
+
+.detail-meta {
+  font-size: 0.9rem;
+  text-align: center;
+}

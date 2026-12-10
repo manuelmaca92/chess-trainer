@@ -208,6 +208,84 @@ body {
   color: var(--danger);
 }
 
+/* Barra para recorrer las jugadas del puzzle, bajo el tablero */
+.move-bar {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.move-bar-button {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.move-bar-button svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.move-bar-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.move-bar-button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.move-bar-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.move-bar-label {
+  overflow: hidden;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Una jugada equivocada sacude el mensaje para que se note, aunque el texto no cambie. */
+.status.shake {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status.shake {
+    animation: none;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -90,6 +90,7 @@ export {
 } from './application/ports/GamesPorts';
 export type {
   LibraryEntry,
+  OpeningCatalogSource,
   ParsedRepertoire,
   RepertoireLibrary,
   RepertoireParser,
@@ -125,6 +126,7 @@ export { createTraining, type Training, type TrainingDependencies } from './appl
 // Aplicación: aperturas (fase 3)
 export { DueFirstLineSelection, type LineSelectionContext, type LineSelectionStrategy } from './application/openings/LineSelection';
 export { RepertoireBooks, RepertoireNotFoundError } from './application/openings/RepertoireBooks';
+export { CatalogOpenings, OpeningNotFoundError } from './application/openings/CatalogOpenings';
 export {
   AddFromLibrary,
   ChooseNextLine,
@@ -134,6 +136,7 @@ export {
   ListRepertoires,
   RecordLineResults,
   RemoveRepertoire,
+  RepertoireSaver,
   type ImportOptions,
   type ImportResult,
   type LineAssignment,

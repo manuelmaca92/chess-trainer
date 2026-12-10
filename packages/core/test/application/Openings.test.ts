@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   EmptyRepertoireError,
+  OpeningNotFoundError,
   RepertoireNotFoundError,
   createOpeningsTrainer,
   toUciMove,
   type DrillMode,
   type LineAssignment,
   type LineDrill,
+  type NamedOpening,
+  type OpeningCatalogSource,
   type OpeningsSettings,
 } from '../../src/index';
 import { FixedLibrary, InMemoryOpeningsRepository, LinesParser } from '../support/InMemoryOpenings';
@@ -27,20 +30,39 @@ class FakeClock {
   }
 }
 
+const CATALOG: readonly NamedOpening[] = [
+  { eco: 'D00', name: "Queen's Pawn Game", moves: ['d2d4', 'd7d5'].map(toUciMove) },
+  { eco: 'D02', name: "Queen's Pawn Game: London System", moves: ['d2d4', 'd7d5', 'c1f4'].map(toUciMove) },
+  { eco: 'D02', name: "Queen's Pawn Game: London System, Main Line", moves: ['d2d4', 'd7d5', 'c1f4', 'g8f6', 'e2e3'].map(toUciMove) },
+  { eco: 'D06', name: "Queen's Gambit", moves: ['d2d4', 'd7d5', 'c2c4'].map(toUciMove) },
+];
+
+/** Catálogo de prueba que cuenta cuántas veces se carga. */
+class FixedCatalog implements OpeningCatalogSource {
+  loads = 0;
+
+  list(): Promise<readonly NamedOpening[]> {
+    this.loads++;
+    return Promise.resolve(CATALOG);
+  }
+}
+
 function setup(settings?: OpeningsSettings) {
   const storage = new InMemoryOpeningsRepository();
   const clock = new FakeClock();
   const library = new FixedLibrary([{ id: 'caro', name: 'Caro-Kann', color: 'black', description: 'Contra 1.e4', text: 'e2e4 c7c6 d2d4 d7d5' }]);
+  const catalog = new FixedCatalog();
   const trainer = createOpeningsTrainer({
     repertoires: storage,
     reviews: storage,
     parser: new LinesParser(),
     library,
+    catalog,
     positions: new MoveSetBoard(),
     clock,
     settings,
   });
-  return { trainer, storage, clock };
+  return { trainer, storage, clock, catalog };
 }
 
 function drillOf(assignment: LineAssignment): LineDrill {
@@ -144,6 +166,33 @@ describe('Entrenador de aperturas', () => {
 
     expect(summary).toMatchObject({ name: 'Caro-Kann', color: 'black', moves: 2 });
     await expect(trainer.addFromLibrary('no-existe')).rejects.toThrow(RepertoireNotFoundError);
+  });
+
+  it('una apertura del catálogo se aprende con todas sus subvariantes, con el color que elijas', async () => {
+    const { trainer } = setup();
+
+    const asWhite = await trainer.addOpening("Queen's Pawn Game: London System", 'white');
+    const asBlack = await trainer.addOpening("Queen's Pawn Game: London System", 'black');
+
+    expect(asWhite.summary).toMatchObject({ name: "Queen's Pawn Game: London System", color: 'white', lines: 1, moves: 3 });
+    expect(asBlack.summary).toMatchObject({ color: 'black', lines: 1, moves: 2 });
+    expect(await trainer.list()).toHaveLength(2);
+  });
+
+  it('una familia reúne todas sus variantes, y el catálogo se carga una sola vez', async () => {
+    const { trainer, catalog } = setup();
+
+    const family = await trainer.addOpening("Queen's Pawn Game", 'black');
+
+    expect(family.summary).toMatchObject({ lines: 1, moves: 2 });
+    expect((await trainer.catalog()).families().map((group) => group.name)).toEqual(["Queen's Pawn Game", "Queen's Gambit"]);
+    expect(catalog.loads).toBe(1);
+  });
+
+  it('avisa si la apertura no está en el catálogo', async () => {
+    const { trainer } = setup();
+
+    await expect(trainer.addOpening('Apertura inventada', 'white')).rejects.toThrow(OpeningNotFoundError);
   });
 
   it('al borrar un repertorio se borra también su progreso', async () => {

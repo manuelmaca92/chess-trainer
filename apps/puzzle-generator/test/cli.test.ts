@@ -6,6 +6,7 @@ import { parseBenchOptions } from '../src/cli/benchOptions';
 import { moveLabel } from '../src/cli/ConsoleGenerationObserver';
 import { parseGenerateOptions } from '../src/cli/generateOptions';
 import { parseLichessOptions } from '../src/cli/lichessOptions';
+import { parseOpeningsOptions } from '../src/cli/openingsOptions';
 import { describeRejection } from '../src/cli/reports';
 
 describe('opciones de generate', () => {
@@ -83,5 +84,22 @@ describe('opciones de lichess', () => {
 
   it('exige el archivo de entrada', () => {
     expect(() => parseLichessOptions(['--per-bucket', '50'])).toThrow(UsageError);
+  });
+});
+
+describe('opciones de openings', () => {
+  it('acepta una carpeta o varios archivos y escribe por defecto en output/', () => {
+    const options = parseOpeningsOptions(['chess-openings', 'extra.tsv']);
+
+    expect(options).not.toBe('help');
+    if (options === 'help') return;
+    expect(options.inputPaths).toHaveLength(2);
+    expect(options.inputPaths.every((path) => isAbsolute(path))).toBe(true);
+    expect(options.outputPath.replaceAll('\\', '/')).toMatch(/output\/openings\.json$/);
+  });
+
+  it('pide la entrada y muestra la ayuda', () => {
+    expect(() => parseOpeningsOptions([])).toThrow(UsageError);
+    expect(parseOpeningsOptions(['--help'])).toBe('help');
   });
 });

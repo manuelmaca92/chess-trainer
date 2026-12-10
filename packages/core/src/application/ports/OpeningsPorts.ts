@@ -1,5 +1,6 @@
 import type { Color } from '../../domain/chess/Color';
 import type { Fen } from '../../domain/chess/Fen';
+import type { NamedOpening } from '../../domain/openings/OpeningCatalog';
 import type { Repertoire, RepertoireLine } from '../../domain/openings/Repertoire';
 import type { CardProgress } from '../../domain/openings/SpacedRepetition';
 
@@ -44,4 +45,9 @@ export interface LibraryEntry {
 export interface RepertoireLibrary {
   list(): Promise<readonly LibraryEntry[]>;
   pgnOf(entryId: string): Promise<string>;
+}
+
+/** El catálogo de aperturas con nombre (en la app, el de Lichess, que viaja con ella). */
+export interface OpeningCatalogSource {
+  list(): Promise<readonly NamedOpening[]>;
 }

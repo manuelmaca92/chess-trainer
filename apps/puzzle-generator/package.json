@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "CLI que genera puzzles a partir de partidas en PGN usando Stockfish y elige muestras de la base de puzzles de Lichess.",
+  "description": "CLI que genera puzzles a partir de partidas en PGN usando Stockfish, elige muestras de la base de puzzles de Lichess y convierte su catálogo de aperturas.",
   "scripts": {
     "generate": "tsx src/generate.ts",
     "bench": "tsx src/bench.ts",
     "lichess": "tsx src/importLichess.ts",
+    "openings": "tsx src/importOpenings.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

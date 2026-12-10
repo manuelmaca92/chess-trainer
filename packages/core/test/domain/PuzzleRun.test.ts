@@ -38,12 +38,27 @@ describe('PuzzleRun', () => {
     expect(run.status).toBe('solved');
   });
 
-  it('una jugada distinta de la solución lo da por fallado y no mueve el tablero', () => {
+  it('una jugada equivocada no mueve el tablero ni termina el puzzle, pero ya cuenta como fallado', () => {
     const run = startRun();
+    expect(run.failed).toBe(false);
 
-    expect(run.play(move('f1c4'))).toEqual({ kind: 'failed', expected: 'd1h5' });
-    expect(run.status).toBe('failed');
+    expect(run.play(move('f1c4'))).toEqual({ kind: 'wrong', firstMistake: true });
+
+    expect(run.status).toBe('playing');
+    expect(run.failed).toBe(true);
     expect(run.position.fen).toBe('inicio e7e5');
+  });
+
+  it('tras un error se sigue desde la misma jugada, y solo el primero cuenta', () => {
+    const run = startRun();
+    run.play(move('d1h5'));
+
+    expect(run.play(move('h5h7'))).toEqual({ kind: 'wrong', firstMistake: true });
+    expect(run.play(move('h5g6'))).toEqual({ kind: 'wrong', firstMistake: false });
+    expect(run.position.fen).toBe('inicio e7e5 d1h5 g7g6');
+    expect(run.play(move('h5f7'))).toEqual({ kind: 'solved' });
+    expect(run.status).toBe('solved');
+    expect(run.failed).toBe(true);
   });
 
   it('acepta cualquier jugada que dé mate', () => {
@@ -59,14 +74,19 @@ describe('PuzzleRun', () => {
     run.play(move('d1h5'));
 
     expect(run.revealSolution()).toEqual(['h5f7']);
-    expect(run.status).toBe('failed');
+    expect(run.status).toBe('revealed');
+    expect(run.failed).toBe(true);
   });
 
   it('no admite jugadas después de terminar', () => {
-    const run = startRun();
-    run.play(move('a2a3'));
+    const solved = startRun();
+    solved.play(move('d1h5'));
+    solved.play(move('h5f7'));
+    const revealed = startRun();
+    revealed.revealSolution();
 
-    expect(() => run.play(move('d1h5'))).toThrow(PuzzleFinishedError);
+    expect(() => solved.play(move('a2a3'))).toThrow(PuzzleFinishedError);
+    expect(() => revealed.play(move('d1h5'))).toThrow(PuzzleFinishedError);
   });
 
   it('rechaza puzzles sin una solución bien formada', () => {

@@ -3,9 +3,11 @@ import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
 import './ui/style.css';
 import './ui/games.css';
+import './ui/openings.css';
 import {
   ChessComGameArchive,
   ChessJsPositionFactory,
+  FetchOpeningCatalog,
   FetchPuzzleCatalog,
   FetchRepertoireLibrary,
   PgnRepertoireParser,
@@ -20,6 +22,7 @@ import {
 import { CompositePuzzleCatalog, createGameInsights, createOpeningsTrainer, createTraining, type GameInsights } from '@chess-trainer/core';
 import { GamesPresenter } from './games/GamesPresenter';
 import { LineDrillPresenter } from './openings/LineDrillPresenter';
+import { OpeningExplorerPresenter } from './openings/OpeningExplorerPresenter';
 import { RepertoireListPresenter } from './openings/RepertoireListPresenter';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { SoundingBoard } from './sound/SoundingBoard';
@@ -28,6 +31,7 @@ import { AudioSampleBank } from './ui/AudioSampleBank';
 import { ChessgroundBoard } from './ui/ChessgroundBoard';
 import { DomGamesView } from './ui/DomGamesView';
 import { DomLineDrillView } from './ui/DomLineDrillView';
+import { DomOpeningExplorerView } from './ui/DomOpeningExplorerView';
 import { DomRepertoireListView } from './ui/DomRepertoireListView';
 import { DomTrainerView } from './ui/DomTrainerView';
 import { element } from './ui/dom';
@@ -90,15 +94,27 @@ function startOpenings(repository: IndexedDbOpeningsRepository, promotions: Prom
     reviews: repository,
     parser: new PgnRepertoireParser(),
     library: new FetchRepertoireLibrary(assetUrl('repertoires/index.json')),
+    catalog: new FetchOpeningCatalog(assetUrl('openings.json')),
     positions,
     clock,
   });
-  const screens = new OpeningsScreens({ list: element('repertoire-list', HTMLElement), drill: element('line-drill', HTMLElement) });
+  const screens = new OpeningsScreens({
+    list: element('repertoire-list', HTMLElement),
+    detail: element('opening-detail', HTMLElement),
+    drill: element('line-drill', HTMLElement),
+  });
   const board = boardIn('opening-board', promotions);
   const drill = new LineDrillPresenter({ trainer, view: new DomLineDrillView(screens), board, pause, onClose: () => void list.show() });
   const list = new RepertoireListPresenter({ trainer, view: new DomRepertoireListView(screens), onTrain: (id) => void drill.open(id) });
+  const explorer = new OpeningExplorerPresenter({
+    trainer,
+    positions,
+    view: new DomOpeningExplorerView(screens),
+    onTrain: (id) => void drill.open(id),
+    onClose: () => void list.show(),
+  });
   drill.start();
-  return list.start();
+  return Promise.all([list.start(), explorer.start()]).then(() => undefined);
 }
 
 function startGames(insights: GameInsights): Promise<void> {

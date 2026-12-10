@@ -1,6 +1,8 @@
 import type { Color, Puzzle, RatingChange, TrainingSummary } from '@chess-trainer/core';
+import type { HistoryStep, MoveNavigation } from '../board/PositionHistory';
 import type { StartingLevel, TrainerStatus, TrainerView } from '../training/TrainerPorts';
 import { element, textElement } from './dom';
+import { DomMoveBar } from './DomMoveBar';
 import { themeLabel } from './themeLabels';
 
 type StatusKind = TrainerStatus['kind'];
@@ -10,34 +12,20 @@ const COLOR_NAMES: Readonly<Record<Color, string>> = { white: 'blancas', black: 
 
 const STATUS_TEXT: { readonly [K in StatusKind]: (status: StatusOf<K>) => string } = {
   loading: () => 'Buscando un puzzle…',
-  'your-turn': ({ color, retry }) =>
-    retry ? `Otra vez: juegan ${COLOR_NAMES[color]}. Este intento no cambia tu rating.` : `Juegan ${COLOR_NAMES[color]}: encuentra la mejor jugada.`,
+  'your-turn': ({ color }) => `Juegan ${COLOR_NAMES[color]}: encuentra la mejor jugada.`,
   correct: () => '¡Correcto! Sigue.',
-  finished: ({ solved }) => (solved ? '¡Resuelto!' : 'No era esa jugada. Puedes reintentarlo o ver la solución.'),
-  'retry-finished': ({ solved }) => (solved ? '¡Ahora sí! Lo resolviste en el reintento.' : 'Tampoco era esa jugada.'),
-  solution: () => 'Así se resolvía.',
+  wrong: () => 'No es esa jugada: prueba otra. El puzzle ya cuenta como fallado, pero puedes seguir buscando.',
+  solved: ({ change }) => (change === undefined ? '¡Resuelto! Cuenta como fallado por el error de antes.' : '¡Resuelto!'),
+  solution: () => 'Así se resolvía. Con las flechas puedes repasarla.',
   exhausted: () => 'Ya hiciste todos los puzzles disponibles para tu nivel.',
   error: ({ message }) => `Algo falló: ${message}`,
 };
 
-const SOLUTION_AVAILABLE: ReadonlySet<StatusKind> = new Set(['your-turn', 'correct', 'finished', 'retry-finished']);
-const NEXT_AVAILABLE: ReadonlySet<StatusKind> = new Set(['finished', 'retry-finished', 'solution', 'error']);
-
-/** Terminó sin resolverse (o se vio la solución): se puede volver a intentar. */
-function canRetry(status: TrainerStatus): boolean {
-  if (status.kind === 'solution') return true;
-  return (status.kind === 'finished' || status.kind === 'retry-finished') && !status.solved;
-}
-
-function solvedNow(status: TrainerStatus): boolean {
-  return (status.kind === 'finished' || status.kind === 'retry-finished') && status.solved;
-}
+const SOLUTION_AVAILABLE: ReadonlySet<StatusKind> = new Set(['your-turn', 'correct', 'wrong']);
+const NEXT_AVAILABLE: ReadonlySet<StatusKind> = new Set(['wrong', 'solved', 'solution', 'error']);
 
 /** Para los colores del mensaje: verde si salió bien, rojo si no. */
-function toneOf(status: TrainerStatus): string {
-  if (status.kind !== 'finished' && status.kind !== 'retry-finished') return status.kind;
-  return status.solved ? 'finished' : 'failed';
-}
+const TONES: Partial<Record<StatusKind, string>> = { solved: 'finished', wrong: 'failed' };
 
 /** Vista pasiva sobre el DOM de index.html. */
 export class DomTrainerView implements TrainerView {
@@ -51,7 +39,7 @@ export class DomTrainerView implements TrainerView {
   private readonly details = element('details', HTMLParagraphElement);
   private readonly solutionButton = element('solution', HTMLButtonElement);
   private readonly nextButton = element('next', HTMLButtonElement);
-  private readonly retryButton = element('retry', HTMLButtonElement);
+  private readonly moveBar = new DomMoveBar('move-bar');
   private levelHandler: (rating: number) => void = () => undefined;
 
   onLevelChosen(handler: (rating: number) => void): void {
@@ -66,8 +54,12 @@ export class DomTrainerView implements TrainerView {
     this.solutionButton.addEventListener('click', handler);
   }
 
-  onRetry(handler: () => void): void {
-    this.retryButton.addEventListener('click', handler);
+  onNavigate(handler: (step: HistoryStep) => void): void {
+    this.moveBar.onNavigate(handler);
+  }
+
+  showNavigation(navigation: MoveNavigation | undefined): void {
+    this.moveBar.show(navigation);
   }
 
   showOnboarding(levels: readonly StartingLevel[]): void {
@@ -89,13 +81,21 @@ export class DomTrainerView implements TrainerView {
     this.onboarding.hidden = true;
     this.trainer.hidden = false;
     this.status.textContent = (STATUS_TEXT[status.kind] as (status: TrainerStatus) => string)(status);
-    this.status.dataset.kind = toneOf(status);
-    this.solutionButton.hidden = !SOLUTION_AVAILABLE.has(status.kind) || solvedNow(status);
-    this.retryButton.hidden = !canRetry(status);
+    this.status.dataset.kind = TONES[status.kind] ?? status.kind;
+    this.solutionButton.hidden = !SOLUTION_AVAILABLE.has(status.kind);
     this.nextButton.hidden = !NEXT_AVAILABLE.has(status.kind);
     this.renderDetails('puzzle' in status ? status.puzzle : undefined);
-    if (status.kind === 'finished') this.renderDelta(status.change);
+    if ('change' in status && status.change !== undefined) this.renderDelta(status.change);
     if (status.kind === 'loading') this.ratingDelta.hidden = true;
+    if (status.kind === 'wrong') this.shakeStatus();
+  }
+
+  /** Cada jugada equivocada sacude el mensaje, aunque el texto sea el mismo que el del error anterior. */
+  private shakeStatus(): void {
+    this.status.classList.remove('shake');
+    // Medir obliga al navegador a aplicar el cambio: sin esto, quitar y poner la clase no repite la animación.
+    this.status.getBoundingClientRect();
+    this.status.classList.add('shake');
   }
 
   private levelButton(level: StartingLevel): HTMLButtonElement {

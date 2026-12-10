@@ -1,4 +1,4 @@
-import type { ImportResult, LibraryEntry, OpeningsTrainer } from '@chess-trainer/core';
+import type { ImportResult, OpeningsTrainer } from '@chess-trainer/core';
 import { ExclusiveRunner } from '../shared/ExclusiveRunner';
 import type { RepertoireListView } from './OpeningsPorts';
 
@@ -9,7 +9,7 @@ export interface RepertoireListDependencies {
   readonly onTrain: (repertoireId: string) => void;
 }
 
-/** Presenter de la lista de repertorios: tus repertorios, los de ejemplo y la importación de PGN. */
+/** Presenter de la lista de tus repertorios y de la importación de PGN (el catálogo lo lleva el explorador). */
 export class RepertoireListPresenter {
   private readonly runner: ExclusiveRunner;
 
@@ -23,7 +23,6 @@ export class RepertoireListPresenter {
     const { trainer, view, onTrain } = this.dependencies;
     view.onTrain(onTrain);
     view.onRemove((id) => void this.runner.run(() => this.remove(id)));
-    view.onAddStarter((entryId) => void this.runner.run(() => this.add(() => trainer.addFromLibrary(entryId))));
     view.onImport(
       (request) => void this.runner.run(() => this.add(() => trainer.importPgn(request.pgn, { name: request.name, color: request.color }))),
     );
@@ -38,18 +37,7 @@ export class RepertoireListPresenter {
 
   private async refresh(): Promise<void> {
     const { trainer, view } = this.dependencies;
-    const [repertoires, starters] = await Promise.all([trainer.list(), this.starters()]);
-    const added = new Set(repertoires.map((repertoire) => repertoire.name));
-    view.showRepertoires(repertoires, starters.filter((entry) => !added.has(entry.name)));
-  }
-
-  /** Sin la biblioteca (por ejemplo, sin conexión antes de la primera visita) se pueden seguir usando los repertorios propios. */
-  private async starters(): Promise<readonly LibraryEntry[]> {
-    try {
-      return await this.dependencies.trainer.library();
-    } catch {
-      return [];
-    }
+    view.showRepertoires(await trainer.list());
   }
 
   private async add(action: () => Promise<ImportResult>): Promise<void> {

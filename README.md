@@ -4,8 +4,8 @@ PWA para celular que entrena con Stockfish. Este repositorio contiene las cinco 
 
 - **Fase 0 · Laboratorio del motor** (`apps/engine-lab`): página web que mide cuánto rinde Stockfish WASM en un teléfono real.
 - **Fase 1 · Generador de puzzles** (`apps/puzzle-generator`): CLI que analiza partidas en PGN con Stockfish y extrae puzzles con solución única.
-- **Fase 2 · Entrenador de puzzles** (`apps/trainer`): PWA instalable que funciona sin conexión, mide tu nivel con Glicko-2 y te da puzzles a tu medida, sacados de la base de puzzles de Lichess. Si fallas uno, puedes reintentarlo al momento.
-- **Fase 3 · Entrenador de aperturas** (`apps/trainer`, pestaña *Aperturas*): aprendes tu repertorio jugada a jugada y la app te lo repasa con repetición espaciada.
+- **Fase 2 · Entrenador de puzzles** (`apps/trainer`): PWA instalable que funciona sin conexión, mide tu nivel con Glicko-2 y te da puzzles a tu medida, sacados de la base de puzzles de Lichess. Si te equivocas, el tablero vuelve a la posición y sigues buscando, y con las flechas repasas las jugadas.
+- **Fase 3 · Entrenador de aperturas** (`apps/trainer`, pestaña *Aperturas*): eliges entre las 3.865 aperturas del catálogo de Lichess, con blancas o con negras, las aprendes jugada a jugada y la app te las repasa con repetición espaciada.
 - **Fase 4 · Tus partidas** (`apps/trainer`, pestaña *Mi juego*): trae tus partidas de Chess.com, las analiza con Stockfish en el propio celular, muestra en qué fallas y crea puzzles con tus errores.
 
 ## Requisitos
@@ -22,13 +22,14 @@ PWA para celular que entrena con Stockfish. Este repositorio contiene las cinco 
 | `npm run trainer:preview` | Sirve la versión compilada en `http://localhost:4174` |
 | `npm run generate -- partidas.pgn` | Genera puzzles en `output/puzzles.json` |
 | `npm run lichess -- lichess_db_puzzle.csv.zst` | Elige una muestra de la base de puzzles de Lichess en `output/lichess-puzzles.json` |
+| `npm run openings -- carpeta-con-los-tsv` | Convierte el catálogo de aperturas de Lichess en `output/openings.json` |
 | `npm run bench -- --flavor lite-single` | Mide el motor en el PC con la variante del celular |
 | `npm run lab` | Abre el laboratorio del motor en `http://localhost:5173` (y en la red local) |
 | `npm run lab:build` | Compila el laboratorio a `apps/engine-lab/dist` (hosting estático) |
 | `npm run check` | Tipos, lint y pruebas unitarias |
 | `npm run test:e2e` | Pruebas de punta a punta con Stockfish real (~30 s) |
 
-`npm run generate -- --help`, `npm run lichess -- --help` y `npm run bench -- --help` muestran todas las opciones. Ctrl+C detiene la generación de forma ordenada y conserva los puzzles ya escritos.
+`npm run generate -- --help`, `npm run lichess -- --help`, `npm run openings -- --help` y `npm run bench -- --help` muestran todas las opciones. Ctrl+C detiene la generación de forma ordenada y conserva los puzzles ya escritos.
 
 ### Formato de los puzzles
 
@@ -49,13 +50,14 @@ Es compatible con el de Lichess: `fen` es la posición **antes** del error del r
 
 1. La primera vez eliges tu nivel aproximado (800, 1200, 1500 o 1900). Es solo el punto de partida.
 2. Cada puzzle empieza con el error del rival animado; luego juegas tú. Un toque en la pieza y otro en la casilla, o arrastrando.
-3. Cualquier jugada que dé mate resuelve el puzzle. La primera jugada equivocada lo da por fallado. Pedir la solución sin haber fallado también cuenta como fallo.
-4. Si fallas, puedes **reintentarlo** al momento, ver la solución o pasar al siguiente. Como en Chess.com, solo cuenta el primer intento: los reintentos no cambian el rating ni las estadísticas, y el puzzle fallado vuelve a salir más adelante para repasarlo.
-5. Tu rating se actualiza con **Glicko-2**: cada puzzle es un rival con el rating del puzzle. Mientras la desviación sea alta, el rating se muestra con `?` (provisional) y se mueve más rápido.
-6. El siguiente puzzle se busca cerca de tu rating (±100, luego ±200 y ±400). Primero salen los que no has visto; cuando se acaban, se repasan los que fallaste. Repetir un puzzle ya no cambia el rating.
-7. Dentro de ese rango pesan más los temas en los que más fallas (ataque doble, clavada, finales de torres…) y los puzzles de tus propias partidas.
+3. Cualquier jugada que dé mate resuelve el puzzle. Si juegas otra, la app lo dice en rojo, deshace la jugada y te deja en la misma posición para que pruebes otra, sin pulsar nada. Lo ya acertado sigue en el tablero.
+4. Para el rating solo cuenta el primer intento: el primer error (o pedir la solución sin haber fallado) da el puzzle por fallado, aunque después lo resuelvas. Los errores siguientes no restan más, y el puzzle fallado vuelve a salir más adelante para repasarlo. En cualquier momento puedes ver la solución o pasar al siguiente.
+5. **La barra bajo el tablero** recorre las jugadas del puzzle: al principio, atrás, adelante y a la última. En un PC también sirven las flechas ← → del teclado, Inicio y Fin. Solo se puede jugar en la última posición; al terminar, la barra repasa el puzzle entero.
+6. Tu rating se actualiza con **Glicko-2**: cada puzzle es un rival con el rating del puzzle. Mientras la desviación sea alta, el rating se muestra con `?` (provisional) y se mueve más rápido.
+7. El siguiente puzzle se busca cerca de tu rating (±100, luego ±200 y ±400). Primero salen los que no has visto; cuando se acaban, se repasan los que fallaste. Repetir un puzzle ya no cambia el rating.
+8. Dentro de ese rango pesan más los temas en los que más fallas (ataque doble, clavada, finales de torres…) y los puzzles de tus propias partidas.
 
-**Sonidos.** Cada jugada suena como una pieza de madera sobre el tablero, y las del rival un poco más graves. La captura suma un chasquido seco, el enroque son dos golpes, y el jaque y la coronación añaden un aviso corto. Suenan en los puzzles y en la práctica de aperturas, también al ver una solución. El altavoz de la barra superior los silencia y la app lo recuerda. Son grabaciones reales (67 KB en total) que se guardan con la app, así que funcionan sin conexión. En iPhone el interruptor de silencio del teléfono también los apaga, y el primer sonido llega después del primer toque en la pantalla, porque el navegador no deja reproducir audio antes.
+**Sonidos.** Cada jugada suena como una pieza de madera sobre el tablero, y las del rival un poco más graves. La captura suma un chasquido seco, el enroque son dos golpes, y el jaque y la coronación añaden un aviso corto. Suenan en los puzzles y en la práctica de aperturas, también al ver una solución o al avanzar con las flechas. El altavoz de la barra superior los silencia y la app lo recuerda. Son grabaciones reales (67 KB en total) que se guardan con la app, así que funcionan sin conexión. En iPhone el interruptor de silencio del teléfono también los apaga, y el primer sonido llega después del primer toque en la pantalla, porque el navegador no deja reproducir audio antes.
 
 Todo se guarda en el propio teléfono (IndexedDB): no hay cuentas ni servidor.
 
@@ -80,10 +82,30 @@ Lee el archivo comprimido directamente, sin descomprimirlo en disco, y tarda men
 
 Un repertorio es un árbol de líneas: en cada posición donde te toca, **tu jugada es una tarjeta** que hay que recordar. Las del rival las juega la app. Si dos líneas llegan a la misma posición por distinto orden de jugadas, comparten tarjeta.
 
-1. **Añade un repertorio**: uno de los de ejemplo (Sistema Londres con blancas; Caro-Kann y Eslava con negras) o el tuyo en PGN.
+1. **Elige una apertura** en *Todas las aperturas* (ver abajo), uno de los repertorios listos (Sistema Londres con blancas; Caro-Kann y Eslava con negras) o importa el tuyo en PGN.
 2. **Aprender**: cada jugada nueva aparece con una flecha verde y la juegas tú. Si juegas otra, la app te lo dice y te la vuelve a pedir; aprendiendo no hay castigo.
 3. **Repasar**: cuando le toca a una jugada, la app te lleva a esa posición y te pregunta, ya sin flecha. Si fallas, ves la correcta con flecha, tienes que jugarla y esa jugada vuelve a empezar. Las jugadas que ya sabes y aún no tocan las juega la app para no hacerte perder tiempo.
 4. **Siguiente línea**: primero la línea con el repaso más atrasado; si no hay repasos pendientes, la siguiente con jugadas nuevas.
+
+### Todas las aperturas
+
+- **Con blancas / Con negras** separa las aperturas según quién las elige: el Gambito de Dama, la Italiana o el Sistema Londres son de blancas; la Siciliana, la Francesa o la India de Rey, de negras. Salen de la más estudiada (la que tiene más líneas) a la menos.
+- **Buscar** encuentra cualquiera de las 3.865, en español o en inglés, sin importar tildes: `siciliana najdorf`, `caro kann avance`, `Ruy Lopez`, o por código ECO (`B90`).
+- Cada apertura tiene su **ficha**: la posición en un tablero, sus jugadas, cuántas líneas reúne y sus variantes, que se abren igual. **Atrás** vuelve paso a paso.
+- **Aprender con blancas** o **con negras** arma un repertorio con la línea principal y todas sus subvariantes, y abre la práctica. Se puede aprender cualquier apertura con los dos colores: con el color que no la elige aprendes a responderle.
+- En cada posición donde te toca, un repertorio guarda una sola jugada tuya. Si el catálogo trae varias (por ejemplo, la Najdorf y la Dragón dentro de la Siciliana), se queda con la de la variante más general y, entre iguales, con la más corta. Para aprender otra, abre su ficha y apréndela por separado.
+
+### De dónde salen las aperturas
+
+Del [catálogo de aperturas de Lichess](https://github.com/lichess-org/chess-openings), de dominio público (CC0): 3.865 aperturas con su código ECO, su nombre y sus jugadas, agrupadas en 141 familias (65 de blancas y 76 de negras). Está en `apps/trainer/public/openings.json` (500 KB, unos 55 KB comprimido) y se guarda con la app, así que funciona sin conexión. Las familias más conocidas se muestran en español; las variantes conservan su nombre en inglés, que es el que usan los libros y Lichess.
+
+**Quién elige la apertura** sale de su nombre: *Defensa* y *Contragambito* son de negras; *Apertura*, *Partida*, *Ataque* y *Sistema*, de blancas; los *Gambitos* (y sus versiones *Aceptado* y *Rehusado*) son del bando que hace la última jugada de la línea principal. Si el nombre no lo dice, también decide la última jugada.
+
+Para actualizarlo, descarga `a.tsv` … `e.tsv` del repositorio y ejecuta:
+
+```bash
+npm run openings -- carpeta-con-los-tsv --out apps/trainer/public/openings.json
+```
 
 ### Repetición espaciada
 
@@ -138,7 +160,7 @@ La app está publicada en **https://manuelmaca92.github.io/chess-trainer/**. Cad
 
 Para publicarla en otro hosting estático, `npm run trainer:build` y sube `apps/trainer/dist`. Todas las rutas son relativas, así que también funciona dentro de una subcarpeta.
 
-Cada compilación cambia el nombre de la caché, así que al publicar una versión nueva el teléfono la descarga entera y borra la anterior. Los repertorios de ejemplo y el motor (1,8 MB) van en esa caché: se pueden añadir repertorios y analizar partidas ya importadas sin conexión. Traer partidas nuevas sí necesita conexión.
+Cada compilación cambia el nombre de la caché, así que al publicar una versión nueva el teléfono la descarga entera y borra la anterior. Los repertorios de ejemplo, el catálogo de aperturas y el motor (1,8 MB) van en esa caché: se pueden añadir repertorios y analizar partidas ya importadas sin conexión. Traer partidas nuevas sí necesita conexión.
 
 ## Probar el laboratorio en tu celular
 
@@ -165,29 +187,31 @@ apps/                 Raíces de composición: arman las piezas y hablan con el 
   engine-lab/         Página web (Vite)
   trainer/            PWA de puzzles, aperturas y tus partidas (Vite + chessground)
     src/training/     Puzzles: presenter y puertos de la vista, sin DOM
-    src/openings/     Aperturas: presenters de la lista y de la práctica, sin DOM
+    src/openings/     Aperturas: presenters de tus repertorios, del explorador y de la práctica, sin DOM
     src/games/        Mi juego: presenter y puertos (vista, pantalla encendida), sin DOM
-    src/board/        Puerto del tablero y su estado
+    src/board/        Puerto del tablero, su estado y el historial que recorre la barra de jugadas
     src/sound/        Sonido de las jugadas: qué suena y el decorador del tablero
     src/ui/           Vistas pasivas: DOM, tablero, pestañas, perfil, selector de coronación
 packages/adapters/    Implementan los puertos del núcleo con tecnología concreta
   uci/                Protocolo UCI (sirve para cualquier transporte)
   chessjs/            Reglas del ajedrez con chess.js
   pgn/                Lectura de PGN: partidas (Chess.com) y repertorios con variantes (Lichess)
-  catalog/            Puzzles y biblioteca de repertorios: lectura y validación
-  lichess/            Base de puzzles de Lichess: traduce cada fila del CSV al dominio
+  catalog/            Puzzles, biblioteca de repertorios y catálogo de aperturas: lectura y validación
+  lichess/            Puzzles (CSV) y aperturas (TSV) de Lichess: traduce cada fila al dominio
   chesscom/           API pública de Chess.com: traduce sus partidas al dominio
   node/               Procesos, archivos (también .zst, sin herramientas externas): solo para Node
   browser/            Web Worker, motor bajo demanda e IndexedDB: solo para el navegador
 packages/core/        Sin dependencias de plataforma ni de librerías
   domain/             Ajedrez, evaluación del motor, reglas de un buen puzzle,
                       Glicko-2, la partida de un puzzle (PuzzleRun) y, en openings/,
-                      el repertorio compilado (RepertoireBook), la repetición
+                      el catálogo de aperturas (OpeningCatalog), el repertorio
+                      compilado (RepertoireBook), la repetición
                       espaciada y la práctica de una línea (LineDrill); en games/,
                       tus partidas, la calificación de tus jugadas, las
                       estadísticas y las reglas que encuentran tus puntos débiles
   application/        Casos de uso (GeneratePuzzles, StartTraining, PickNextPuzzle,
-                      ImportRepertoire, ChooseNextLine, ImportGames, AnalyzeGames,
+                      ImportRepertoire, CatalogOpenings, ChooseNextLine,
+                      ImportGames, AnalyzeGames,
                       BuildWeaknessProfile…), la muestra de puzzles de otras
                       fuentes (PuzzleSampler) y sus puertos
 ```
@@ -202,7 +226,7 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 
 | Patrón | Dónde |
 | --- | --- |
-| Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
+| Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `OpeningCatalogSource`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
 | Strategy | `SolverMovePolicy` (mate / ventaja), `DifficultyEstimator`, formatos JSON y JSONL, `PuzzleSelectionStrategy`, `PuzzleWeighting` (`WeaknessWeighting`), `ReviewScheduler` (escalera de intervalos), `LineSelectionStrategy` (repasos primero) |
 | Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale; los presenters solo la siguen |
 | Decorator | `SoundingBoard` envuelve cualquier tablero: dibuja lo mismo y, si lo nuevo es una jugada, la hace sonar. Los presenters no saben que hay sonido |
@@ -212,10 +236,10 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 | Observer | `GenerationObserver` y `AnalysisObserver` informan del progreso sin acoplar el caso de uso a la interfaz |
 | Facade | `GeneratePuzzles` coordina escaneo, verificación, reglas y creación; `Training`, `OpeningsTrainer` y `GameInsights` reúnen los casos de uso de cada pestaña |
 | Factory | `createPuzzleGenerator`, `createPuzzleCrafter`, `createStockfishEngine`, `PuzzleFactory`, `createTraining`, `createOpeningsTrainer`, `createGameInsights` |
-| Anti-corruption layer | `ChessComGameMapper` traduce las partidas de Chess.com (códigos de resultado, ritmos, URL de aperturas, relojes del PGN) al modelo del dominio; `LichessPuzzleCsv` hace lo mismo con la base de puzzles de Lichess |
-| Iterator | `readTextLines` recorre un archivo de millones de líneas (comprimido o no) sin cargarlo en memoria; `bookChecks` recorre una partida contra tu repertorio |
+| Anti-corruption layer | `ChessComGameMapper` traduce las partidas de Chess.com (códigos de resultado, ritmos, URL de aperturas, relojes del PGN) al modelo del dominio; `LichessPuzzleCsv` y `LichessOpeningsTsv` hacen lo mismo con los puzzles y el catálogo de aperturas de Lichess |
+| Iterator | `readTextLines` recorre un archivo de millones de líneas (comprimido o no) sin cargarlo en memoria; `bookChecks` recorre una partida contra tu repertorio; `PositionHistory` recorre las posiciones de un puzzle con las flechas |
 | Value Object | `Score`, `AnalysisLimit`, `UciMove`, `Glicko2Rating` |
-| Passive View | `BenchmarkPresenter`, `TrainerPresenter`, `RepertoireListPresenter`, `LineDrillPresenter` y `GamesPresenter` deciden; las vistas `Dom…` y `ChessgroundBoard` solo pintan |
+| Passive View | `BenchmarkPresenter`, `TrainerPresenter`, `RepertoireListPresenter`, `OpeningExplorerPresenter`, `LineDrillPresenter` y `GamesPresenter` deciden; las vistas `Dom…` y `ChessgroundBoard` solo pintan |
 | Unit of Work | `TrainingRepository.recordAttempt` guarda el intento y el nuevo rating en una sola transacción; borrar un repertorio borra también su progreso; el análisis de una partida se guarda junto con sus puzzles, y cambiar de cuenta borra todo lo de la anterior en una sola transacción |
 | Migraciones versionadas | `ChessTrainerDatabase`: cada versión de la base de datos es un paso; un teléfono con la versión 1 (solo puzzles) pasa a la 3 sin perder nada |
 
@@ -236,6 +260,7 @@ Los puzzles de tus partidas siguen los mismos pasos dentro del navegador (`Puzzl
 - **Licencia de chessground.** El tablero del entrenador (chessground, de Lichess) también es GPL-3.0: si se publica la app, su código debe estar disponible bajo la misma licencia.
 - **Rating de los puzzles.** Los puzzles incluidos traen el rating de Lichess. Los que la app crea con tus partidas, y los de `npm run generate`, usan una heurística del generador todavía sin calibrar. El set anterior (49 puzzles generados con 219 partidas públicas de Chess.com) quedó en `output/chesscom-generated-puzzles.json`.
 - **Licencia de los sonidos.** Son recortes de [Impact Sounds](https://kenney.nl/assets/impact-sounds) de Kenney, de dominio público (CC0): `wood-knock` (impactWood_light_000), `wood-knock-low` (impactWood_light_003), `clack` (impactGeneric_light_001), `glass-tink` (impactGlass_light_001) y `metal-ting` (impactMetal_light_004). Están en `apps/trainer/public/sounds/` y las recetas que los mezclan, en `src/sound/soundRecipes.ts`.
+- **Licencia del catálogo de aperturas.** El [catálogo de aperturas de Lichess](https://github.com/lichess-org/chess-openings) es de dominio público (CC0): se puede copiar, modificar y publicar sin pedir permiso ni citar, aunque aquí se cita igual. Los nombres en español de las familias están en `apps/trainer/src/openings/openingNames.ts`.
 - **Licencias de los puzzles y del descompresor.** La base de puzzles de Lichess es de dominio público (CC0); aun así, la app enlaza cada puzzle con su partida en lichess.org. `fzstd`, que lee los `.zst`, es MIT y solo lo usa el CLI.
 - **No se ve la versión nueva.** El service worker sirve primero lo que tiene en caché. Tras publicar cambios, la versión nueva se instala en la primera visita y se usa a partir de la siguiente vez que abres la app.
 - **Base de datos.** Puzzles, aperturas y tus partidas comparten la base de datos `chess-trainer` del navegador (versión 3). Borrar los datos del sitio en el navegador borra también el progreso, que no se guarda en ningún otro sitio.

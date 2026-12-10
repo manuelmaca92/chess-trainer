@@ -74,6 +74,16 @@ describe('RepertoireBook', () => {
     expect(book.lines[0]?.plies.map((ply) => ply.move)).toEqual(['d2d4', 'd7d5', 'c1f4']);
   });
 
+  it('una línea que continúa otra ya incluida la reemplaza, sin cambiar su lugar', () => {
+    const book = RepertoireBook.compile(repertoire(['d2d4 d7d5 c1f4', 'd2d4 g8f6 c2c4', 'd2d4 d7d5 c1f4 g8f6 e2e3']), board);
+
+    expect(book.lines.map((compiled) => compiled.plies.map((ply) => ply.move).join(' '))).toEqual([
+      'd2d4 d7d5 c1f4 g8f6 e2e3',
+      'd2d4 g8f6 c2c4',
+    ]);
+    expect(book.lines.map((compiled) => compiled.index)).toEqual([0, 1]);
+  });
+
   it('explica en qué línea hay una jugada ilegal', () => {
     const illegal = new MoveSetBoard(new Set(['h7h8']));
 

@@ -1,4 +1,5 @@
 /** Exportaciones del dominio de aperturas (fase 3). */
+export { OpeningCatalog, choosingColorOf, parentNameOf, type NamedOpening, type OpeningGroup } from './OpeningCatalog';
 export {
   STANDARD_START_FEN,
   positionKey,

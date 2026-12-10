@@ -56,7 +56,8 @@ class BookCompiler {
   readonly lines: BookLine[] = [];
   readonly cards = new Map<string, UciMove>();
   readonly conflicts: RepertoireConflict[] = [];
-  private readonly signatures = new Set<string>();
+  /** Las jugadas de cada línea, en el mismo orden que `lines`. */
+  private readonly signatures: string[] = [];
 
   constructor(
     private readonly repertoire: Repertoire,
@@ -67,13 +68,18 @@ class BookCompiler {
     const plies = upToLastUserMove(this.walk(line, index));
     const signature = plies.map((ply) => ply.move).join(' ');
     if (plies.length === 0 || this.isCovered(signature)) return;
-    this.signatures.add(signature);
-    this.lines.push({ index: this.lines.length, plies });
+    const extended = this.signatures.findIndex((known) => signature.startsWith(`${known} `));
+    const at = extended >= 0 ? extended : this.lines.length;
+    this.signatures[at] = signature;
+    this.lines[at] = { index: at, plies };
   }
 
-  /** Una línea repetida, o que es el comienzo de otra ya incluida, no aporta nada que practicar. */
+  /**
+   * Una línea repetida, o que es el comienzo de otra ya incluida, no aporta nada que practicar. Al revés,
+   * una línea que continúa otra ya incluida la reemplaza (arriba, en `add`).
+   */
   private isCovered(signature: string): boolean {
-    return [...this.signatures].some((known) => known === signature || known.startsWith(`${signature} `));
+    return this.signatures.some((known) => known === signature || known.startsWith(`${signature} `));
   }
 
   private walk(line: RepertoireLine, index: number): LinePly[] {

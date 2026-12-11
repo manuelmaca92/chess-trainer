@@ -1,6 +1,6 @@
 import type { DrillGrade, LineDrill, MasteryLevel } from '@chess-trainer/core';
 import { moveLabel } from './moveList';
-import type { ExamResult, LineResult } from './OpeningsPorts';
+import type { ExamResult, LineEvaluation, LineResult } from './OpeningsPorts';
 
 /** Lo que hace falta para resumir una línea terminada. */
 export interface FinishedLine {
@@ -10,15 +10,18 @@ export interface FinishedLine {
   /** Vueltas del repaso inmediato (0 si no hizo falta). */
   readonly recallRounds: number;
   readonly exam: boolean;
+  /** Lo que da Stockfish al final de la línea, si se conoce. */
+  readonly evaluation?: LineEvaluation;
 }
 
-export function lineResultOf({ pass, level, recallRounds, exam }: FinishedLine): LineResult {
+export function lineResultOf({ pass, level, recallRounds, exam, evaluation }: FinishedLine): LineResult {
   const result: LineResult = {
     learned: countOf(pass, 'learned'),
     remembered: countOf(pass, 'remembered', 'recalled'),
     forgotten: countOf(pass, 'forgotten'),
     recallRounds: recallRounds > 0 ? recallRounds : undefined,
     level,
+    evaluation,
   };
   return exam && result.remembered + result.forgotten > 0 ? { ...result, exam: examOf(pass, result) } : result;
 }

@@ -1,4 +1,5 @@
 import { LineDrill, type DrillGrade, type DrillOutcome } from '../../domain/openings/LineDrill';
+import { lineInsightOf, type LineInsight } from '../../domain/openings/LineInsight';
 import { lineLevel, reportLine, type LineReport, type MasteryLevel } from '../../domain/openings/LineMastery';
 import type { BookLine, RepertoireBook } from '../../domain/openings/RepertoireBook';
 import { drillModeOf, examModeOf, summarizeRepertoire, type RepertoireSummary } from '../../domain/openings/RepertoireProgress';
@@ -13,7 +14,13 @@ export interface NextLineOptions {
 }
 
 export type LineAssignment =
-  | { readonly kind: 'drill'; readonly drill: LineDrill; readonly summary: RepertoireSummary }
+  | {
+      readonly kind: 'drill';
+      readonly drill: LineDrill;
+      readonly summary: RepertoireSummary;
+      /** Lo que dice Stockfish de la línea: la evaluación de cada posición y las jugadas dudosas. */
+      readonly insight: LineInsight;
+    }
   | { readonly kind: 'idle'; readonly summary: RepertoireSummary; readonly newLimitReached: boolean };
 
 /** Lo que queda después de registrar una práctica: el repertorio al día y el nivel de la línea practicada. */
@@ -22,10 +29,15 @@ export interface LineRecord {
   readonly level: MasteryLevel;
 }
 
+/** Una línea con lo bien que la sabes y lo que dice Stockfish de ella. */
+export interface LineOverview extends LineReport {
+  readonly insight: LineInsight;
+}
+
 /** Las líneas de un repertorio, cada una con lo bien que la sabes. */
 export interface RepertoireLines {
   readonly summary: RepertoireSummary;
-  readonly lines: readonly LineReport[];
+  readonly lines: readonly LineOverview[];
 }
 
 export class LineNotFoundError extends Error {
@@ -53,15 +65,15 @@ export class ChooseNextLine {
   ) {}
 
   async execute(id: string, options: NextLineOptions = {}): Promise<LineAssignment> {
-    const { reviews, books, clock } = this.context;
-    const [book, progress] = await Promise.all([books.get(id), progressOf(reviews, id)]);
+    const { reviews, books, analysis, clock } = this.context;
+    const [book, progress, insights] = await Promise.all([books.get(id), progressOf(reviews, id), analysis.get()]);
     const now = clock.now();
     const limitReached = introducedInLastDay(progress, now) >= this.settings.newMovesPerDay;
     const line = this.selection.choose({ book, progress, now, allowNew: options.extraNew === true || !limitReached });
     const summary = summarizeRepertoire(book, progress, now);
     if (line === undefined) return { kind: 'idle', summary, newLimitReached: limitReached && summary.fresh > 0 };
     const drill = LineDrill.start(line, (key) => drillModeOf(progress.get(key), now));
-    return { kind: 'drill', drill, summary };
+    return { kind: 'drill', drill, summary, insight: lineInsightOf(line, insights) };
   }
 }
 
@@ -74,11 +86,12 @@ export class StartLineExam {
   constructor(private readonly context: OpeningsContext) {}
 
   async execute(id: string, lineIndex: number): Promise<LineAssignment> {
-    const { reviews, books, clock } = this.context;
-    const [book, progress] = await Promise.all([books.get(id), progressOf(reviews, id)]);
+    const { reviews, books, analysis, clock } = this.context;
+    const [book, progress, insights] = await Promise.all([books.get(id), progressOf(reviews, id), analysis.get()]);
     const now = clock.now();
-    const drill = LineDrill.start(lineOf(book, lineIndex), (key) => examModeOf(progress.get(key), now));
-    return { kind: 'drill', drill, summary: summarizeRepertoire(book, progress, now) };
+    const line = lineOf(book, lineIndex);
+    const drill = LineDrill.start(line, (key) => examModeOf(progress.get(key), now));
+    return { kind: 'drill', drill, summary: summarizeRepertoire(book, progress, now), insight: lineInsightOf(line, insights) };
   }
 }
 
@@ -86,10 +99,11 @@ export class ListLines {
   constructor(private readonly context: OpeningsContext) {}
 
   async execute(id: string): Promise<RepertoireLines> {
-    const { reviews, books, clock } = this.context;
-    const [book, progress] = await Promise.all([books.get(id), progressOf(reviews, id)]);
+    const { reviews, books, analysis, clock } = this.context;
+    const [book, progress, insights] = await Promise.all([books.get(id), progressOf(reviews, id), analysis.get()]);
     const now = clock.now();
-    return { summary: summarizeRepertoire(book, progress, now), lines: book.lines.map((line) => reportLine(line, progress, now)) };
+    const lines = book.lines.map((line) => ({ ...reportLine(line, progress, now), insight: lineInsightOf(line, insights) }));
+    return { summary: summarizeRepertoire(book, progress, now), lines };
   }
 }
 

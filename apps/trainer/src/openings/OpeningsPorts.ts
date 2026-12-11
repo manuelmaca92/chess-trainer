@@ -1,4 +1,15 @@
-import type { Color, Fen, ImportResult, LibraryEntry, MasteryLevel, RepertoireSummary, UciMove } from '@chess-trainer/core';
+import type {
+  Color,
+  Fen,
+  ImportResult,
+  LibraryEntry,
+  LiveScoreListener,
+  MasteryLevel,
+  MoveJudgement,
+  RepertoireSummary,
+  ScoreRecord,
+  UciMove,
+} from '@chess-trainer/core';
 
 export interface ImportRequest {
   readonly pgn: string;
@@ -77,6 +88,45 @@ export interface OpeningExplorerView {
   showMessage(message: ExplorerMessage): void;
 }
 
+/** Una evaluación de Stockfish para mostrar: siempre desde las blancas, como en una barra de evaluación. */
+export interface ShownEvaluation {
+  readonly whiteScore: ScoreRecord;
+  /** Parte de la barra que llenan las blancas: de 0 (ganan las negras) a 1 (ganan las blancas). */
+  readonly whiteShare: number;
+}
+
+/** La barra de evaluación junto al tablero; se gira con él: el bando que está abajo es `orientation`. */
+export interface EvaluationBar {
+  readonly evaluation: ShownEvaluation;
+  readonly orientation: Color;
+  /** El motor del celular sigue pensando: la cifra todavía puede cambiar. */
+  readonly thinking: boolean;
+}
+
+/**
+ * Puerto: el motor del dispositivo evalúa en vivo la posición que se ve cuando el análisis previo no la
+ * cubre. Una sola a la vez: pedir otra, o parar, detiene la anterior y deja de avisar de ella.
+ */
+export interface LiveEvaluator {
+  evaluate(fen: Fen, listener: LiveScoreListener): void;
+  stop(): void;
+}
+
+/** Cómo queda la posición al final de una línea, para decirlo con palabras desde tu lado. */
+export interface LineEvaluation {
+  readonly whiteScore: ScoreRecord;
+  readonly userColor: Color;
+}
+
+/** Las calificaciones que llevan marca: ?! (dudosa), ? (error) y ?? (error grave). */
+export type FlawJudgement = Exclude<MoveJudgement, 'good'>;
+
+/** Una jugada que Stockfish señala, como "3… f5", y qué tan mala es. */
+export interface NotedMove {
+  readonly move: string;
+  readonly judgement: FlawJudgement;
+}
+
 /** Cómo te fue en un examen: tus jugadas que no tocaba repasar, preguntadas sin flecha. */
 export interface ExamResult {
   readonly asked: number;
@@ -95,12 +145,17 @@ export interface LineResult {
   readonly recallRounds?: number;
   readonly exam?: ExamResult;
   readonly level: MasteryLevel;
+  /** Lo que da Stockfish al final de la línea, si se conoce. */
+  readonly evaluation?: LineEvaluation;
 }
 
 export type DrillStatus =
   | { readonly kind: 'loading' }
-  /** Jugada nueva: se muestra con una flecha y hay que jugarla. */
-  | { readonly kind: 'learn'; readonly move: string }
+  /**
+   * Jugada nueva: se muestra con una flecha y hay que jugarla. `punish` es la jugada del rival que acaba
+   * de equivocarse (la tuya la castiga) y `flaw`, lo que Stockfish piensa de la tuya si es dudosa.
+   */
+  | { readonly kind: 'learn'; readonly move: string; readonly punish?: NotedMove; readonly flaw?: FlawJudgement }
   | { readonly kind: 'review' }
   | { readonly kind: 'correct' }
   | { readonly kind: 'wrong'; readonly move: string }
@@ -127,6 +182,8 @@ export interface LineDrillView {
   open(session: DrillSessionKind): void;
   showSummary(summary: RepertoireSummary): void;
   showMoves(moves: string): void;
+  /** La barra de evaluación; undefined la oculta (mientras te pregunta de memoria no se dan pistas). */
+  showEvaluation(bar: EvaluationBar | undefined): void;
   showStatus(status: DrillStatus): void;
 }
 
@@ -140,6 +197,8 @@ export interface LineItem {
   readonly due: number;
   /** Tu jugada más fallada de la línea, como "2. Bf4", y cuántas veces la fallaste. */
   readonly weakest?: { readonly move: string; readonly lapses: number };
+  /** Lo que da Stockfish al final de la línea, si se conoce. */
+  readonly evaluation?: LineEvaluation;
 }
 
 export interface LinesOverview {

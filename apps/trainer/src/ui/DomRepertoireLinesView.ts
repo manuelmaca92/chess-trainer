@@ -2,6 +2,7 @@ import { openingLabel } from '../openings/openingNames';
 import type { LineItem, LinesMessage, LinesOverview, RepertoireLinesView } from '../openings/OpeningsPorts';
 import { count } from './countText';
 import { element, textElement } from './dom';
+import { evaluationText } from './evaluationText';
 import { LEVEL_NAMES, levelCountsText } from './masteryText';
 import type { OpeningsScreens } from './OpeningsScreens';
 
@@ -58,6 +59,9 @@ export class DomRepertoireLinesView implements RepertoireLinesView {
     chip.dataset.level = line.level;
     head.append(chip, textElement('span', detailText(line), 'muted line-detail'));
     row.append(head, textElement('p', line.moves, 'line-moves'));
+    if (line.evaluation !== undefined) {
+      row.append(textElement('p', `Stockfish al final: ${evaluationText(line.evaluation)}`, 'muted line-evaluation'));
+    }
     if (line.weakest !== undefined) {
       const { move, lapses } = line.weakest;
       row.append(textElement('p', `Más fallada: ${move} (${count(lapses, 'vez', 'veces')})`, 'line-weakest'));

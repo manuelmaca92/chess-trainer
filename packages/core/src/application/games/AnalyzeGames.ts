@@ -1,6 +1,7 @@
 import type { PlayerGame } from '../../domain/games/PlayerGame';
 import { NEVER_CANCELLED, OperationCancelledError, type CancellationToken } from '../ports/CancellationToken';
-import type { AnalysisObserver, EngineLauncher } from '../ports/GamesPorts';
+import type { EngineLauncher } from '../ports/EnginePorts';
+import type { AnalysisObserver } from '../ports/GamesPorts';
 import { GameAnalyst } from './GameAnalyst';
 import { recentGames, type GamesContext } from './GamesContext';
 

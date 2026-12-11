@@ -13,6 +13,15 @@ export { PuzzleFormatError, parsePuzzleCollection, type ParsedPuzzles } from './
 export { FetchRepertoireLibrary, LibraryFormatError } from './catalog/FetchRepertoireLibrary';
 export { FetchOpeningCatalog } from './catalog/FetchOpeningCatalog';
 export { OpeningCatalogFormatError, parseOpenings, serializeOpenings } from './catalog/OpeningCatalogJson';
+export { FetchOpeningAnalysis } from './catalog/FetchOpeningAnalysis';
+export {
+  OpeningAnalysisFormatError,
+  decodeAnalyzedPosition,
+  encodeAnalyzedPosition,
+  parseOpeningAnalysis,
+  serializeOpeningAnalysis,
+  type OpeningAnalysisFile,
+} from './catalog/OpeningAnalysisJson';
 export { PgnRepertoireParser } from './pgn/PgnRepertoireParser';
 export { PgnMoveTree, RepertoireFormatError, tokenizeMovetext, type MovetextToken } from './pgn/PgnMoveTree';
 export * from './chesscom/index';

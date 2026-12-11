@@ -1,14 +1,15 @@
-import type { RepertoireSummary } from '@chess-trainer/core';
+import type { OpeningAnalysisSource, RepertoireSummary } from '@chess-trainer/core';
 import { describe, expect, it } from 'vitest';
 import { LineDrillPresenter } from '../src/openings/LineDrillPresenter';
-import type { DrillSessionKind, DrillStatus, LineDrillView } from '../src/openings/OpeningsPorts';
-import { FakeBoard, FakeClock, openingsTrainer, settle } from './support/openingsFakes';
+import type { DrillSessionKind, DrillStatus, EvaluationBar, LineDrillView } from '../src/openings/OpeningsPorts';
+import { DAMIANO_ANALYSIS, FakeBoard, FakeClock, FakeLiveEvaluator, fenAfter, openingsTrainer, settle } from './support/openingsFakes';
 
 class FakeDrillView implements LineDrillView {
   readonly statuses: DrillStatus[] = [];
   session: DrillSessionKind | undefined;
   summary: RepertoireSummary | undefined;
   moves = '';
+  evaluation: EvaluationBar | undefined;
   back: () => void = () => undefined;
   next: () => void = () => undefined;
   learnMore: () => void = () => undefined;
@@ -42,14 +43,18 @@ class FakeDrillView implements LineDrillView {
     this.moves = moves;
   }
 
+  showEvaluation(bar: EvaluationBar | undefined): void {
+    this.evaluation = bar;
+  }
+
   showStatus(status: DrillStatus): void {
     this.statuses.push(status);
   }
 }
 
-async function setup(pgn: string, color: 'white' | 'black' = 'white') {
+async function setup(pgn: string, color: 'white' | 'black' = 'white', analysis?: OpeningAnalysisSource, evaluator?: FakeLiveEvaluator) {
   const clock = new FakeClock();
-  const trainer = openingsTrainer(clock);
+  const trainer = openingsTrainer(clock, { analysis });
   const { summary } = await trainer.importPgn(pgn, { color });
   const view = new FakeDrillView();
   const board = new FakeBoard();
@@ -60,6 +65,7 @@ async function setup(pgn: string, color: 'white' | 'black' = 'white') {
     board,
     pause: () => Promise.resolve(),
     onClose: (id, session) => closed.push(`${session}:${id}`),
+    evaluator,
   });
   presenter.start();
   return { presenter, view, board, clock, trainer, id: summary.id, closed };
@@ -252,5 +258,111 @@ describe('LineDrillPresenter', () => {
 
     expect(closed).toEqual([`practice:${id}`]);
     expect(board.states).toHaveLength(rendered);
+  });
+});
+
+describe('LineDrillPresenter con el análisis de Stockfish', () => {
+  // La línea del catálogo termina en 2…f6??: la app añade cómo castigarlo.
+  const DAMIANO = '1. e4 e5 2. Nf3 f6 *';
+  const PUNISHMENT = ['f3e5', 'd1h5', 'h5e5'] as const;
+
+  it('al aprender muestra la barra de evaluación y avisa de castigar el error del rival', async () => {
+    const { presenter, view, board, id } = await setup(DAMIANO, 'white', DAMIANO_ANALYSIS);
+
+    await presenter.open(id);
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 30 } }, orientation: 'white' });
+    expect(view.evaluation?.evaluation.whiteShare).toBeCloseTo(0.528, 3);
+
+    await play(board, 'e2e4', 'g1f3');
+    expect(view.status).toEqual({ kind: 'learn', move: 'Nxe5', punish: { move: '2… f6', judgement: 'blunder' } });
+    expect(view.moves).toBe('1. e4 e5 2. Nf3 f6??');
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 250 } } });
+    expect(board.current?.hint).toBe('f3e5');
+  });
+
+  it('al repetir de memoria no hay barra ni marcas; al terminar vuelven y el resumen dice la evaluación', async () => {
+    const { presenter, view, board, id } = await setup(DAMIANO, 'white', DAMIANO_ANALYSIS);
+    await presenter.open(id);
+    await play(board, 'e2e4', 'g1f3', ...PUNISHMENT);
+
+    expect(view.status).toEqual({ kind: 'recall' });
+    expect(view.evaluation).toBeUndefined();
+    await play(board, 'e2e4', 'g1f3');
+    expect(view.moves).toBe('1. e4 e5 2. Nf3 f6');
+    expect(view.evaluation).toBeUndefined();
+
+    await play(board, ...PUNISHMENT);
+    expect(view.status).toMatchObject({ kind: 'line-done', result: { evaluation: { whiteScore: { cp: 250 }, userColor: 'white' } } });
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 250 } } });
+    expect(view.moves).toBe('1. e4 e5 2. Nf3 f6?? 3. Nxe5 fxe5 4. Qh5+ Ke7 5. Qxe5+');
+  });
+
+  it('en un examen la barra se oculta hasta terminar la línea', async () => {
+    const { presenter, view, board, id } = await setup(DAMIANO, 'white', DAMIANO_ANALYSIS);
+    await presenter.open(id);
+    await play(board, 'e2e4', 'g1f3', ...PUNISHMENT, 'e2e4', 'g1f3', ...PUNISHMENT);
+
+    await presenter.exam(id, 0);
+    expect(view.status).toEqual({ kind: 'review' });
+    expect(view.evaluation).toBeUndefined();
+    await play(board, 'e2e4', 'g1f3', ...PUNISHMENT);
+
+    expect(view.status).toMatchObject({ kind: 'line-done' });
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 250 } } });
+  });
+
+  it('donde no llega el análisis, la barra la calcula el motor del celular y se ajusta mientras piensa', async () => {
+    const evaluator = new FakeLiveEvaluator();
+    const { presenter, view, board, id } = await setup('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 *', 'white', DAMIANO_ANALYSIS, evaluator);
+    await presenter.open(id);
+    await play(board, 'e2e4', 'g1f3');
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 30 } }, thinking: false });
+    expect(evaluator.asked).toEqual([]);
+
+    await play(board, 'f1c4');
+
+    expect(evaluator.asked.at(-1)).toBe(fenAfter('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5'));
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 30 } }, thinking: true });
+    evaluator.says({ whiteScore: { cp: 45 }, depth: 8, final: false });
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 45 } }, thinking: true });
+    evaluator.says({ whiteScore: { cp: 52 }, depth: 20, final: true });
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 52 } }, thinking: false });
+  });
+
+  it('al preguntar de memoria el motor del celular no piensa: no daría pistas', async () => {
+    const evaluator = new FakeLiveEvaluator();
+    const { presenter, view, board, id } = await setup('1. e4 e5 2. Nf3 Nc6 3. Bc4 *', 'white', DAMIANO_ANALYSIS, evaluator);
+    await presenter.open(id);
+
+    await play(board, 'e2e4', 'g1f3', 'f1c4', 'e2e4', 'g1f3');
+    expect(view.status).toEqual({ kind: 'recall' });
+    expect(view.evaluation).toBeUndefined();
+    expect(evaluator.thinking).toBe(false);
+
+    await play(board, 'f1c4');
+    expect(view.status).toMatchObject({ kind: 'line-done' });
+    expect(evaluator.asked.at(-1)).toBe(fenAfter('e2e4 e7e5 g1f3 b8c6 f1c4'));
+    evaluator.says({ whiteScore: { cp: 40 }, depth: 20, final: true });
+    expect(view.evaluation).toMatchObject({ evaluation: { whiteScore: { cp: 40 } }, thinking: false });
+  });
+
+  it('si el motor del celular falla, la barra se oculta', async () => {
+    const evaluator = new FakeLiveEvaluator();
+    const { presenter, view, board, id } = await setup('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 *', 'white', DAMIANO_ANALYSIS, evaluator);
+    await presenter.open(id);
+    await play(board, 'e2e4', 'g1f3', 'f1c4');
+
+    evaluator.says(undefined);
+
+    expect(view.evaluation).toBeUndefined();
+  });
+
+  it('sin análisis no hay barra', async () => {
+    const { presenter, view, id } = await setup(LONDON);
+
+    await presenter.open(id);
+
+    expect(view.evaluation).toBeUndefined();
+    expect(view.status).toEqual({ kind: 'learn', move: 'd4' });
   });
 });

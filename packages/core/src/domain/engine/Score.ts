@@ -1,3 +1,4 @@
+import type { Color } from '../chess/Color';
 import { clamp } from '../shared/numbers';
 
 /** Más allá de ±10 peones la probabilidad de ganar prácticamente no cambia. */
@@ -30,6 +31,11 @@ export class Score {
     return Score.uciMate(0);
   }
 
+  /** Sin jugadas legales: mate (pierde quien mueve) o ahogado (tablas). */
+  static withoutMoves(checkmate: boolean): Score {
+    return checkmate ? Score.checkmated() : Score.centipawns(0);
+  }
+
   static fromRecord(record: ScoreRecord): Score {
     return 'mate' in record ? Score.uciMate(record.mate) : Score.centipawns(record.cp);
   }
@@ -55,6 +61,11 @@ export class Score {
     }
     const centipawns = clamp(this.value.centipawns, -MAX_CENTIPAWNS, MAX_CENTIPAWNS);
     return 2 / (1 + Math.exp(-WIN_CHANCES_SLOPE * centipawns)) - 1;
+  }
+
+  /** La misma evaluación vista desde las blancas, sabiendo a quién le toca mover. */
+  forWhite(sideToMove: Color): Score {
+    return sideToMove === 'white' ? this : this.fromOpponentPerspective();
   }
 
   fromOpponentPerspective(): Score {

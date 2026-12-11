@@ -28,12 +28,20 @@ export interface EngineAnalysis {
   readonly bestMoveStableFromDepth: number;
 }
 
+/** Para seguir una búsqueda mientras el motor piensa, como la barra de evaluación de Chess.com. */
+export interface SearchWatcher {
+  /** Lo que ve el motor hasta ahora: se avisa cada vez que completa una profundidad. */
+  progressed(analysis: EngineAnalysis): void;
+  /** true cuando ya no interesa: el motor para en cuanto puede y devuelve lo que llevaba. */
+  readonly stopRequested: boolean;
+}
+
 /**
  * Puerto: cualquier motor capaz de analizar posiciones.
  * Lo implementan Stockfish nativo, Stockfish WASM (Node o navegador) o un doble de prueba.
  */
 export interface ChessEngine {
   readonly name: string;
-  analyse(request: AnalysisRequest): Promise<EngineAnalysis>;
+  analyse(request: AnalysisRequest, watcher?: SearchWatcher): Promise<EngineAnalysis>;
   dispose(): Promise<void>;
 }

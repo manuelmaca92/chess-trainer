@@ -1,4 +1,4 @@
-import type { LineReport, OpeningsTrainer } from '@chess-trainer/core';
+import type { Color, LineOverview, OpeningsTrainer } from '@chess-trainer/core';
 import { ExclusiveRunner } from '../shared/ExclusiveRunner';
 import { moveLabel, moveListOf } from './moveList';
 import type { LineItem, RepertoireLinesView } from './OpeningsPorts';
@@ -12,7 +12,10 @@ export interface RepertoireLinesDependencies {
   readonly onClose: () => void;
 }
 
-/** Presenter de las líneas de un repertorio: cada una con su nivel, lo que toca repasar y su punto flojo. */
+/**
+ * Presenter de las líneas de un repertorio: cada una con su nivel, lo que toca repasar, su punto flojo y lo
+ * que dice Stockfish (las jugadas dudosas marcadas y la evaluación al final).
+ */
 export class RepertoireLinesPresenter {
   private repertoireId: string | undefined;
   private readonly runner: ExclusiveRunner;
@@ -41,17 +44,19 @@ export class RepertoireLinesPresenter {
     const { trainer, view } = this.dependencies;
     view.showMessage({ kind: 'loading' });
     const { summary, lines } = await trainer.lines(repertoireId);
-    view.showLines({ summary, lines: lines.map(lineItemOf) });
+    view.showLines({ summary, lines: lines.map((line) => lineItemOf(line, summary.color)) });
   }
 }
 
-function lineItemOf({ line, level, moves, due, weakest }: LineReport): LineItem {
+function lineItemOf({ line, level, moves, due, weakest, insight }: LineOverview, userColor: Color): LineItem {
+  const whiteScore = insight.whiteScores.at(-1);
   return {
     index: line.index,
-    moves: moveListOf(line.plies),
+    moves: moveListOf(line.plies, insight.judgements),
     level,
     userMoves: moves,
     due,
     weakest: weakest === undefined ? undefined : { move: moveLabel(weakest.ply), lapses: weakest.lapses },
+    evaluation: whiteScore === undefined ? undefined : { whiteScore, userColor },
   };
 }

@@ -1,7 +1,8 @@
 import type { ChessPositionFactory } from '../../domain/chess/ChessPosition';
 import type { CancellationToken } from '../ports/CancellationToken';
 import type { Clock } from '../ports/Clock';
-import type { AnalysisObserver, EngineLauncher, GameAccount, GameArchive, GameRepository } from '../ports/GamesPorts';
+import type { EngineLauncher } from '../ports/EnginePorts';
+import type { AnalysisObserver, GameAccount, GameArchive, GameRepository } from '../ports/GamesPorts';
 import type { RepertoireRepository } from '../ports/OpeningsPorts';
 import type { TrainingFocusSource } from '../training/PuzzleSelection';
 import { AnalyzeGames, type AnalysisSummary } from './AnalyzeGames';

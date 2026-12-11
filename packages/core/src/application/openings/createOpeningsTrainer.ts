@@ -7,12 +7,14 @@ import { IntervalLadderScheduler, type ReviewScheduler } from '../../domain/open
 import type { Clock } from '../ports/Clock';
 import type {
   LibraryEntry,
+  OpeningAnalysisSource,
   OpeningCatalogSource,
   RepertoireLibrary,
   RepertoireParser,
   RepertoireRepository,
   ReviewRepository,
 } from '../ports/OpeningsPorts';
+import { CatalogAnalysis } from './CatalogAnalysis';
 import { CatalogOpenings } from './CatalogOpenings';
 import {
   ChooseNextLine,
@@ -63,6 +65,8 @@ export interface OpeningsDependencies {
   readonly parser: RepertoireParser;
   readonly library: RepertoireLibrary;
   readonly catalog: OpeningCatalogSource;
+  /** El análisis de Stockfish del catálogo. Sin él, las aperturas funcionan sin evaluaciones ni castigos. */
+  readonly analysis?: OpeningAnalysisSource;
   readonly positions: ChessPositionFactory;
   readonly clock: Clock;
   readonly settings?: OpeningsSettings;
@@ -72,7 +76,8 @@ export interface OpeningsDependencies {
 
 export function createOpeningsTrainer(dependencies: OpeningsDependencies): OpeningsTrainer {
   const { repertoires, reviews, parser, library, positions, clock } = dependencies;
-  const context = { repertoires, reviews, clock, books: new RepertoireBooks(repertoires, positions) };
+  const analysis = new CatalogAnalysis(dependencies.analysis);
+  const context = { repertoires, reviews, clock, analysis, books: new RepertoireBooks(repertoires, positions, analysis) };
   const saver = new RepertoireSaver(context);
   const importer = new ImportRepertoire(saver, parser);
   const openings = new CatalogOpenings(dependencies.catalog, saver);

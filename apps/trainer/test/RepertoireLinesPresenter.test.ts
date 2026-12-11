@@ -1,7 +1,8 @@
+import type { OpeningAnalysisSource } from '@chess-trainer/core';
 import { describe, expect, it } from 'vitest';
 import type { LinesMessage, LinesOverview, RepertoireLinesView } from '../src/openings/OpeningsPorts';
 import { RepertoireLinesPresenter } from '../src/openings/RepertoireLinesPresenter';
-import { FakeClock, openingsTrainer, settle } from './support/openingsFakes';
+import { DAMIANO_ANALYSIS, FakeClock, openingsTrainer, settle } from './support/openingsFakes';
 
 class FakeLinesView implements RepertoireLinesView {
   overview: LinesOverview | undefined;
@@ -30,9 +31,9 @@ class FakeLinesView implements RepertoireLinesView {
   }
 }
 
-async function setup() {
-  const trainer = openingsTrainer(new FakeClock());
-  const { summary } = await trainer.importPgn('1. d4 d5 (1... Nf6 2. Bf4) 2. Bf4 *', { color: 'white' });
+async function setup(pgn = '1. d4 d5 (1... Nf6 2. Bf4) 2. Bf4 *', analysis?: OpeningAnalysisSource) {
+  const trainer = openingsTrainer(new FakeClock(), { analysis });
+  const { summary } = await trainer.importPgn(pgn, { color: 'white' });
   const view = new FakeLinesView();
   const events: string[] = [];
   const presenter = new RepertoireLinesPresenter({
@@ -60,6 +61,17 @@ describe('RepertoireLinesPresenter', () => {
       { index: 0, moves: '1. d4 d5 2. Bf4', level: 'seen', userMoves: 2, due: 0, weakest: undefined },
       { index: 1, moves: '1. d4 Nf6 2. Bf4', level: 'new', userMoves: 2, due: 0, weakest: undefined },
     ]);
+  });
+
+  it('marca las jugadas dudosas y dice cómo queda la línea según Stockfish', async () => {
+    const { presenter, view, id } = await setup('1. e4 e5 2. Nf3 f6 *', DAMIANO_ANALYSIS);
+
+    await presenter.open(id);
+
+    expect(view.overview?.lines[0]).toMatchObject({
+      moves: '1. e4 e5 2. Nf3 f6?? 3. Nxe5 fxe5 4. Qh5+ Ke7 5. Qxe5+',
+      evaluation: { whiteScore: { cp: 250 }, userColor: 'white' },
+    });
   });
 
   it('avisa a la app al elegir una línea para examinarse y al volver', async () => {

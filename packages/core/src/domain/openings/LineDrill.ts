@@ -44,6 +44,8 @@ export class DrillStepError extends Error {
 }
 
 const DONE: DrillStep = { kind: 'done' };
+/** Los modos que piden una jugada sin flecha: hay que sacarla de memoria. */
+const FROM_MEMORY: ReadonlySet<DrillMode> = new Set(['review', 'check', 'recall']);
 const CORRECT: DrillAnswer = { kind: 'correct' };
 const GRADE_WHEN_RIGHT: Readonly<Record<Exclude<AskMode, 'retry'>, DrillGrade>> = {
   learn: 'learned',
@@ -100,6 +102,14 @@ export class LineDrill {
 
   get outcomes(): readonly DrillOutcome[] {
     return [...this.grades].map(([key, grade]) => ({ key, grade }));
+  }
+
+  /**
+   * Si la línea pide alguna jugada de memoria (un repaso, un examen o el repaso inmediato): entonces, hasta
+   * terminarla, no se dan pistas como la evaluación del motor o las marcas de las jugadas dudosas.
+   */
+  get testsMemory(): boolean {
+    return this.isRecall || this.line.plies.some((ply) => ply.byUser && FROM_MEMORY.has(this.modeOf(ply.key)));
   }
 
   /** Al terminar: si viste jugadas con flecha, toca repetir la línea de memoria para darla por aprendida. */

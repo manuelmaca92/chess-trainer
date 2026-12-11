@@ -1,4 +1,3 @@
-import type { ChessEngine } from '../../domain/engine/ChessEngine';
 import type { GameAnalysis } from '../../domain/games/MoveAssessment';
 import type { PlayerGame } from '../../domain/games/PlayerGame';
 import type { Puzzle } from '../../domain/puzzle/Puzzle';
@@ -40,11 +39,6 @@ export interface GameRepository {
   listAnalyses(): Promise<readonly GameAnalysis[]>;
   /** El análisis y sus puzzles se guardan juntos: o ambos, o ninguno. */
   saveAnalysis(analysis: GameAnalysis, puzzles: readonly Puzzle[]): Promise<void>;
-}
-
-/** Puerto: arranca el motor solo cuando hace falta (en el celular ocupa memoria y batería). */
-export interface EngineLauncher {
-  launch(): Promise<ChessEngine>;
 }
 
 /** Observer del análisis: la interfaz muestra el progreso sin que el caso de uso la conozca. */

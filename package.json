@@ -22,6 +22,7 @@
     "bench": "npm run bench --workspace @chess-trainer/puzzle-generator --",
     "lichess": "npm run lichess --workspace @chess-trainer/puzzle-generator --",
     "openings": "npm run openings --workspace @chess-trainer/puzzle-generator --",
+    "analyze-openings": "npm run analyze-openings --workspace @chess-trainer/puzzle-generator --",
     "lab": "npm run dev --workspace @chess-trainer/engine-lab",
     "lab:build": "npm run build --workspace @chess-trainer/engine-lab",
     "trainer": "npm run dev --workspace @chess-trainer/trainer",

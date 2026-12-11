@@ -3,6 +3,7 @@ import { repertoireIdOf, type Repertoire, type RepertoireDraft } from '../../dom
 import { summarizeRepertoire, type RepertoireSummary } from '../../domain/openings/RepertoireProgress';
 import type { Clock } from '../ports/Clock';
 import type { RepertoireLibrary, RepertoireParser, RepertoireRepository, ReviewRepository } from '../ports/OpeningsPorts';
+import type { CatalogAnalysis } from './CatalogAnalysis';
 import { RepertoireNotFoundError, progressOf, type RepertoireBooks } from './RepertoireBooks';
 
 export interface OpeningsSettings {
@@ -17,6 +18,8 @@ export interface OpeningsContext {
   readonly repertoires: RepertoireRepository;
   readonly reviews: ReviewRepository;
   readonly books: RepertoireBooks;
+  /** El análisis de Stockfish del catálogo: evaluaciones y calificación de las jugadas. */
+  readonly analysis: CatalogAnalysis;
   readonly clock: Clock;
 }
 
@@ -50,10 +53,11 @@ export class RepertoireSaver {
   async save(draft: RepertoireDraft): Promise<RepertoireSummary> {
     const { repertoires, reviews, books, clock } = this.context;
     const repertoire: Repertoire = { ...draft, id: repertoireIdOf(draft), createdAt: clock.now().toISOString() };
-    const book = books.compile(repertoire);
-    if (book.cards.size === 0) throw new EmptyRepertoireError(draft.color);
+    if (books.validate(repertoire).cards.size === 0) throw new EmptyRepertoireError(draft.color);
     await repertoires.save(repertoire);
-    books.remember(book);
+    // Lo guardado puede ser lo mismo con otro nombre: se compila de nuevo en lugar de usar lo recordado.
+    books.forget(repertoire.id);
+    const book = await books.bookOf(repertoire);
     return summarizeRepertoire(book, await progressOf(reviews, repertoire.id), clock.now());
   }
 }
@@ -98,7 +102,9 @@ export class ListRepertoires {
     const { repertoires, reviews, books, clock } = this.context;
     const now = clock.now();
     const all = await repertoires.list();
-    return Promise.all(all.map(async (repertoire) => summarizeRepertoire(books.bookOf(repertoire), await progressOf(reviews, repertoire.id), now)));
+    return Promise.all(
+      all.map(async (repertoire) => summarizeRepertoire(await books.bookOf(repertoire), await progressOf(reviews, repertoire.id), now)),
+    );
   }
 }
 

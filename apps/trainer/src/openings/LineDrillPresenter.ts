@@ -2,9 +2,10 @@ import type { ChessPosition, Color, DrillStep, LineAssignment, LineDrill, NextLi
 import type { BoardView } from '../board/BoardView';
 import { boardStateOf, type BoardStateOptions } from '../board/boardState';
 import { ExclusiveRunner } from '../shared/ExclusiveRunner';
+import { DrillHints } from './DrillHints';
+import { EvaluationFeed } from './EvaluationFeed';
 import { lineResultOf } from './lineResult';
-import { moveListOf } from './moveList';
-import type { DrillSessionKind, DrillStatus, LineDrillView } from './OpeningsPorts';
+import type { DrillSessionKind, DrillStatus, LineDrillView, LiveEvaluator } from './OpeningsPorts';
 
 export interface LineDrillDependencies {
   readonly trainer: OpeningsTrainer;
@@ -14,6 +15,8 @@ export interface LineDrillDependencies {
   readonly pause: (milliseconds: number) => Promise<void>;
   /** Se llama al salir: de la práctica se vuelve a los repertorios; de un examen, a las líneas. */
   readonly onClose: (repertoireId: string, session: DrillSessionKind) => void;
+  /** El motor del celular, para la barra en las posiciones que el análisis previo no cubre. */
+  readonly evaluator?: LiveEvaluator;
 }
 
 /** Pausas (en milisegundos) para que se vean las jugadas de la app y se lean los avisos. */
@@ -37,9 +40,13 @@ export class LineDrillPresenter {
   private drill: LineDrill | undefined;
   private recallRounds = 0;
   private orientation: Color = 'white';
+  /** La evaluación y las marcas de Stockfish para la línea que se juega. */
+  private hints: DrillHints | undefined;
+  private readonly evaluation: EvaluationFeed;
   private readonly runner: ExclusiveRunner;
 
   constructor(private readonly dependencies: LineDrillDependencies) {
+    this.evaluation = new EvaluationFeed(dependencies.view, dependencies.evaluator);
     this.runner = new ExclusiveRunner((message) => {
       dependencies.view.showStatus({ kind: 'error', message });
     });
@@ -84,6 +91,7 @@ export class LineDrillPresenter {
   private stop(): void {
     this.pass = undefined;
     this.drill = undefined;
+    this.evaluation.show(undefined);
   }
 
   private nextLine(options?: NextLineOptions): Promise<void> {
@@ -102,6 +110,7 @@ export class LineDrillPresenter {
       return;
     }
     this.pass = assignment.drill;
+    this.hints = new DrillHints(assignment.insight, assignment.summary.color);
     this.recallRounds = 0;
     await this.play(assignment.drill);
   }
@@ -129,7 +138,7 @@ export class LineDrillPresenter {
   private ask(drill: LineDrill, step: AskStep): void {
     const hint = WITH_ARROW.has(step.mode) ? step.expected : undefined;
     this.render(drill, { lastMove: drill.playedMoves.at(-1), interactive: true, hint });
-    this.dependencies.view.showStatus(askStatusOf(step, drill.position));
+    this.dependencies.view.showStatus(askStatusOf(step, drill, this.hints));
   }
 
   private async handleMove(move: UciMove): Promise<void> {
@@ -165,7 +174,9 @@ export class LineDrillPresenter {
       await this.startRecall(drill);
       return;
     }
-    const result = lineResultOf({ pass: this.pass ?? drill, level, recallRounds: this.recallRounds, exam: this.session === 'exam' });
+    this.showHints(drill, true);
+    const evaluation = this.hints?.finalEvaluation();
+    const result = lineResultOf({ pass: this.pass ?? drill, level, recallRounds: this.recallRounds, exam: this.session === 'exam', evaluation });
     view.showStatus({ kind: 'line-done', result });
   }
 
@@ -188,7 +199,14 @@ export class LineDrillPresenter {
 
   private render(drill: LineDrill, options: BoardStateOptions): void {
     this.dependencies.board.render(boardStateOf(drill.position, this.orientation, options));
-    this.dependencies.view.showMoves(moveListOf(drill.line.plies.slice(0, drill.playedMoves.length)));
+    this.showHints(drill, false);
+  }
+
+  /** Las jugadas y la barra de evaluación; con marcas y barra solo si no se está preguntando de memoria. */
+  private showHints(drill: LineDrill, finished: boolean): void {
+    const { view } = this.dependencies;
+    view.showMoves(this.hints?.moves(drill, finished) ?? '');
+    this.evaluation.show(this.hints?.spot(drill, finished));
   }
 
   private requireRepertoire(): string {
@@ -197,7 +215,9 @@ export class LineDrillPresenter {
   }
 }
 
-function askStatusOf(step: AskStep, position: ChessPosition): DrillStatus {
-  if (step.mode === 'learn' || step.mode === 'retry') return { kind: step.mode, move: position.describe(step.expected).san };
+function askStatusOf(step: AskStep, drill: LineDrill, hints: DrillHints | undefined): DrillStatus {
+  const move = drill.position.describe(step.expected).san;
+  if (step.mode === 'learn') return { kind: 'learn', move, ...hints?.learnNotes(drill) };
+  if (step.mode === 'retry') return { kind: 'retry', move };
   return step.mode === 'recall' ? { kind: 'recall' } : { kind: 'review' };
 }

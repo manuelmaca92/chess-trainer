@@ -7,6 +7,7 @@ import './ui/openings.css';
 import {
   ChessComGameArchive,
   ChessJsPositionFactory,
+  FetchOpeningAnalysis,
   FetchOpeningCatalog,
   FetchPuzzleCatalog,
   FetchRepertoireLibrary,
@@ -21,6 +22,7 @@ import {
 } from '@chess-trainer/adapters/browser';
 import {
   CompositePuzzleCatalog,
+  LiveEvaluation,
   createGameInsights,
   createOpeningsTrainer,
   createTraining,
@@ -58,6 +60,8 @@ const clock = { now: (): Date => new Date() };
 const positions = new ChessJsPositionFactory();
 const pause = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const assetUrl = (path: string): string => new URL(path, document.baseURI).href;
+/** Stockfish para el celular: arranca en un Web Worker solo cuando hace falta analizar. */
+const engineLauncher = (): WorkerEngineLauncher => new WorkerEngineLauncher(assetUrl('engine/stockfish-lite-single.js'));
 const soundPreference = new LocalStorageSoundPreference();
 const soundSamples = new AudioSampleBank((sample) => assetUrl(`sounds/${sample}.wav`));
 const sounds = new SampledMoveSounds(soundPreference, soundSamples);
@@ -78,7 +82,7 @@ function createInsights(stores: Stores): GameInsights {
     archive: new ChessComGameArchive(),
     games: stores.games,
     repertoires: stores.openings,
-    launcher: new WorkerEngineLauncher(assetUrl('engine/stockfish-lite-single.js')),
+    launcher: engineLauncher(),
     positions,
     clock,
   });
@@ -104,6 +108,7 @@ function openingsTrainerFor(repository: IndexedDbOpeningsRepository): OpeningsTr
     parser: new PgnRepertoireParser(),
     library: new FetchRepertoireLibrary(assetUrl('repertoires/index.json')),
     catalog: new FetchOpeningCatalog(assetUrl('openings.json')),
+    analysis: new FetchOpeningAnalysis(assetUrl('openings-analysis.json')),
     positions,
     clock,
   });
@@ -120,6 +125,7 @@ function startPractice(trainer: OpeningsTrainer, screens: OpeningsScreens, board
       if (session === 'exam') void lines.open(id);
       else showList();
     },
+    evaluator: new LiveEvaluation(engineLauncher(), positions),
   });
   const lines = new RepertoireLinesPresenter({
     trainer,

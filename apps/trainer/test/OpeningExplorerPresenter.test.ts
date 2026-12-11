@@ -74,7 +74,7 @@ async function setup(openings: readonly NamedOpening[] = CATALOG) {
   const trained: string[] = [];
   let closed = 0;
   const presenter = new OpeningExplorerPresenter({
-    trainer: openingsTrainer(new FakeClock(), LIBRARY, new StaticCatalog(openings)),
+    trainer: openingsTrainer(new FakeClock(), { library: LIBRARY, catalog: new StaticCatalog(openings) }),
     positions: new ChessJsPositionFactory(),
     view,
     onTrain: (id) => trained.push(id),

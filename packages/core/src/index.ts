@@ -12,8 +12,15 @@ export { materialBalance, materialOf, nonPawnMaterial, pieceValue } from './doma
 
 // Dominio: motor
 export { AnalysisLimit } from './domain/engine/AnalysisLimit';
-export type { AnalysisRequest, ChessEngine, EngineAnalysis, EngineLine } from './domain/engine/ChessEngine';
+export type { AnalysisRequest, ChessEngine, EngineAnalysis, EngineLine, SearchWatcher } from './domain/engine/ChessEngine';
 export { Score, type ScoreRecord } from './domain/engine/Score';
+export {
+  DEFAULT_JUDGEMENT_THRESHOLDS,
+  MOVE_JUDGEMENTS,
+  isAtLeast,
+  judgementOf,
+  winChancesLost,
+} from './domain/engine/MoveJudgement';
 
 // Dominio: puzzles
 export type { Puzzle, PuzzleKind, PuzzleSource } from './domain/puzzle/Puzzle';
@@ -78,11 +85,11 @@ export {
 } from './application/ports/CancellationToken';
 
 export type { Clock } from './application/ports/Clock';
+export type { EngineLauncher } from './application/ports/EnginePorts';
 export type { PuzzleCatalog, RandomSource, TrainingRepository } from './application/ports/TrainingPorts';
 export {
   PlayerNotFoundError,
   type AnalysisObserver,
-  type EngineLauncher,
   type GameAccount,
   type GameArchive,
   type GameRepository,
@@ -90,6 +97,7 @@ export {
 } from './application/ports/GamesPorts';
 export type {
   LibraryEntry,
+  OpeningAnalysisSource,
   OpeningCatalogSource,
   ParsedRepertoire,
   RepertoireLibrary,
@@ -126,7 +134,16 @@ export { createTraining, type Training, type TrainingDependencies } from './appl
 // Aplicación: aperturas (fase 3)
 export { DueFirstLineSelection, type LineSelectionContext, type LineSelectionStrategy } from './application/openings/LineSelection';
 export { RepertoireBooks, RepertoireNotFoundError } from './application/openings/RepertoireBooks';
+export { CatalogAnalysis } from './application/openings/CatalogAnalysis';
 export { CatalogOpenings, OpeningNotFoundError } from './application/openings/CatalogOpenings';
+export {
+  AnalyzeOpeningCatalog,
+  DEFAULT_CATALOG_ANALYSIS_SETTINGS,
+  type CatalogAnalysisObserver,
+  type CatalogAnalysisProgress,
+  type CatalogAnalysisRequest,
+  type CatalogAnalysisSettings,
+} from './application/openings/AnalyzeOpeningCatalog';
 export {
   AddFromLibrary,
   DEFAULT_OPENINGS_SETTINGS,
@@ -147,6 +164,7 @@ export {
   RecordLineResults,
   StartLineExam,
   type LineAssignment,
+  type LineOverview,
   type LineRecord,
   type NextLineOptions,
   type RepertoireLines,
@@ -166,6 +184,13 @@ export {
 
 // Aplicación: análisis con el motor
 export { GameEvaluator, type EvaluatedPosition } from './application/analysis/GameEvaluator';
+export {
+  DEFAULT_LIVE_EVALUATION_SETTINGS,
+  LiveEvaluation,
+  type LiveEvaluationSettings,
+  type LiveScore,
+  type LiveScoreListener,
+} from './application/analysis/LiveEvaluation';
 
 // Aplicación: generación de puzzles
 export {

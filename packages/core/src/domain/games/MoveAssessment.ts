@@ -2,6 +2,13 @@ import { oppositeColor, type Color } from '../chess/Color';
 import { sideToMoveOf } from '../chess/Fen';
 import { DEFAULT_GAME_PHASE_LIMITS, gamePhaseOf, type GamePhase, type GamePhaseLimits } from '../chess/GamePhase';
 import type { UciMove } from '../chess/UciMove';
+import {
+  DEFAULT_JUDGEMENT_THRESHOLDS,
+  judgementOf,
+  winChancesLost,
+  type JudgementThresholds,
+  type MoveJudgement,
+} from '../engine/MoveJudgement';
 import { Score, type ScoreRecord } from '../engine/Score';
 import { timePressureThreshold, type PlayerGame } from './PlayerGame';
 
@@ -23,14 +30,7 @@ export interface GameAnalysis {
   readonly puzzleIds: readonly string[];
 }
 
-export type MoveJudgement = 'good' | 'inaccuracy' | 'mistake' | 'blunder';
-
-/** Caída mínima de la probabilidad de ganar (escala [-1, 1]) para cada calificación, como en Lichess. */
-export interface JudgementThresholds {
-  readonly inaccuracy: number;
-  readonly mistake: number;
-  readonly blunder: number;
-}
+export type { JudgementThresholds, MoveJudgement };
 
 export interface AssessmentSettings {
   readonly judgements: JudgementThresholds;
@@ -40,7 +40,7 @@ export interface AssessmentSettings {
 }
 
 export const DEFAULT_ASSESSMENT_SETTINGS: AssessmentSettings = {
-  judgements: { inaccuracy: 0.1, mistake: 0.2, blunder: 0.3 },
+  judgements: DEFAULT_JUDGEMENT_THRESHOLDS,
   phases: DEFAULT_GAME_PHASE_LIMITS,
   winningChances: 0.5,
 };
@@ -87,27 +87,20 @@ interface PlayedMove {
 
 function assess(game: PlayerGame, played: PlayedMove, settings: AssessmentSettings): MoveAssessment {
   const { ply, move, before, after } = played;
-  const chancesBefore = Score.fromRecord(before.score).winChances();
-  const chancesAfter = Score.fromRecord(after.score).fromOpponentPerspective().winChances();
-  const loss = Math.max(0, chancesBefore - chancesAfter);
+  const scoreBefore = Score.fromRecord(before.score);
+  const loss = winChancesLost(scoreBefore, Score.fromRecord(after.score));
   const secondsLeft = game.clocks[ply];
   return {
     ply,
     move,
     bestMove: before.bestMove,
-    judgement: judge(loss, settings.judgements),
+    judgement: judgementOf(loss, settings.judgements),
     loss,
     phase: gamePhaseOf(ply, before.material, settings.phases),
     secondsLeft,
     underTimePressure: isUnderPressure(game, secondsLeft),
-    wasWinning: chancesBefore >= settings.winningChances,
+    wasWinning: scoreBefore.winChances() >= settings.winningChances,
   };
-}
-
-function judge(loss: number, thresholds: JudgementThresholds): MoveJudgement {
-  if (loss >= thresholds.blunder) return 'blunder';
-  if (loss >= thresholds.mistake) return 'mistake';
-  return loss >= thresholds.inaccuracy ? 'inaccuracy' : 'good';
 }
 
 function isUnderPressure(game: PlayerGame, secondsLeft: number | undefined): boolean {

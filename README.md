@@ -23,13 +23,14 @@ PWA para celular que entrena con Stockfish. Este repositorio contiene las cinco 
 | `npm run generate -- partidas.pgn` | Genera puzzles en `output/puzzles.json` |
 | `npm run lichess -- lichess_db_puzzle.csv.zst` | Elige una muestra de la base de puzzles de Lichess en `output/lichess-puzzles.json` |
 | `npm run openings -- carpeta-con-los-tsv` | Convierte el catálogo de aperturas de Lichess en `output/openings.json` |
+| `npm run analyze-openings` | Analiza con Stockfish cada posición del catálogo de aperturas y de los repertorios listos en `output/openings-analysis.json` |
 | `npm run bench -- --flavor lite-single` | Mide el motor en el PC con la variante del celular |
 | `npm run lab` | Abre el laboratorio del motor en `http://localhost:5173` (y en la red local) |
 | `npm run lab:build` | Compila el laboratorio a `apps/engine-lab/dist` (hosting estático) |
 | `npm run check` | Tipos, lint y pruebas unitarias |
 | `npm run test:e2e` | Pruebas de punta a punta con Stockfish real (~30 s) |
 
-`npm run generate -- --help`, `npm run lichess -- --help`, `npm run openings -- --help` y `npm run bench -- --help` muestran todas las opciones. Ctrl+C detiene la generación de forma ordenada y conserva los puzzles ya escritos.
+`npm run generate -- --help`, `npm run lichess -- --help`, `npm run openings -- --help`, `npm run analyze-openings -- --help` y `npm run bench -- --help` muestran todas las opciones. Ctrl+C detiene la generación de forma ordenada y conserva los puzzles ya escritos.
 
 ### Formato de los puzzles
 
@@ -104,6 +105,22 @@ Una línea tiene el nivel de su jugada más floja: si dudas en una, no la sabes 
 
 **Examinarme** te pide todas tus jugadas de una línea, sin flechas, aunque no toque repasarlas. Al terminar dice cuántas acertaste a la primera y cuáles fallaste. Acertar una que no tocaba no adelanta su repaso; fallarla la manda a repasar pronto, como en un repaso normal, y después toca repetir la línea de memoria. En una línea nueva el botón es **Aprender esta línea**, para elegir tú cuál aprender.
 
+### Stockfish en las aperturas
+
+El catálogo dice qué jugadas forman cada apertura, pero no qué responder cuando una línea termina con la jugada del rival, ni cómo aprovechar sus errores. Por eso cada posición del catálogo y de los repertorios listos se analizó antes con Stockfish en un PC, y la app usa ese análisis para completar tus repertorios:
+
+- **Tu respuesta al final.** Si una línea termina con una jugada del rival, la app añade tu mejor respuesta.
+- **Castigar los errores.** Si esa última jugada del rival es un error (?) o un error grave (??), la línea sigue con tres jugadas tuyas de la mejor continuación, por ejemplo *3… Nd4? 4. Nxd4 exd4 5. O-O Nf6 6. e5* en la Italiana. Así no solo sabes que es un error: aprendes a sacarle partido.
+- **Errores del rival que tu repertorio no cubre.** Si en una posición de tu repertorio el rival puede jugar un error que recoge otra apertura del catálogo, la app añade una línea para castigarlo. Lo que el rival juega antes de tu primera jugada no cuenta: eso es otra apertura.
+- **Marcas y evaluación.** Las jugadas llevan su marca (?! imprecisión, ? error, ?? error grave), con los umbrales de Lichess: bajan la probabilidad de ganar de quien juega 5, 10 o 15 puntos o más. Al aprender, la app avisa cuando el rival juega algo dudoso (*3… h6?! es una jugada dudosa: aprovéchala con d4*). Si Stockfish marca una jugada tuya, también lo dice, pero respeta la jugada de la apertura. Cada línea, en *Líneas* y al terminarla, dice cómo queda según Stockfish, por ejemplo *+0,7 (ventaja ligera tuya)*.
+- **Barra de evaluación.** Mientras aprendes con flechas, una barra junto al tablero muestra quién va mejor, como en el análisis de Chess.com, y se actualiza con cada jugada, tuya o del rival. Cuando la app te pregunta de memoria (repetir la línea, repasos y examen), la barra y las marcas se ocultan para no darte pistas, y vuelven al terminar la línea.
+
+**Cuánto piensa Stockfish.** El motor evalúa mirando jugadas por delante: cuanto más piensa, más lejos ve (más *profundidad*) y más fiable es la cifra. En las posiciones analizadas en el PC pensó 2 millones de posiciones por jugada, así que la barra salta enseguida a su valor final, sin gastar batería. Si la línea pasa por una posición que no está en ese análisis (por ejemplo, en un PGN importado), la evalúa en ese momento el Stockfish del celular: la cifra se ve más tenue y se va ajustando mientras piensa, como en Chess.com, hasta un segundo por jugada, y queda guardada mientras la app sigue abierta. El motor del celular solo piensa cuando la barra se ve.
+
+Se aplica a todos los repertorios, también a los importados en PGN y a los que ya tenías, sin perder el progreso. Las marcas y las líneas para castigar errores solo salen de las posiciones analizadas en el PC.
+
+El análisis está en `apps/trainer/public/openings-analysis.json` (8.064 posiciones, unos 950 KB y 180 KB comprimido) y se guarda con la app, así que funciona sin conexión.
+
 ### Todas las aperturas
 
 - **Con blancas / Con negras** separa las aperturas según quién las elige: el Gambito de Dama, la Italiana o el Sistema Londres son de blancas; la Siciliana, la Francesa o la India de Rey, de negras. Salen de la más estudiada (la que tiene más líneas) a la menos.
@@ -123,6 +140,14 @@ Para actualizarlo, descarga `a.tsv` … `e.tsv` del repositorio y ejecuta:
 ```bash
 npm run openings -- carpeta-con-los-tsv --out apps/trainer/public/openings.json
 ```
+
+Después hay que volver a analizarlo con Stockfish:
+
+```bash
+npm run analyze-openings -- --out apps/trainer/public/openings-analysis.json
+```
+
+Analiza cada posición del catálogo y de los repertorios listos (`--library`) con 2 millones de nodos (`--nodes`) y guarda las 8 primeras jugadas de la mejor continuación (`--line`). Con Stockfish multihilo en un PC de 8 hilos (unos 3 millones de nodos por segundo) tarda menos de dos horas. Ctrl+C lo detiene: lo ya analizado queda en `output/openings-analysis.progress.jsonl` y, al volver a ejecutarlo, sigue donde quedó.
 
 ### Repetición espaciada
 
@@ -177,7 +202,7 @@ La app está publicada en **https://manuelmaca92.github.io/chess-trainer/**. Cad
 
 Para publicarla en otro hosting estático, `npm run trainer:build` y sube `apps/trainer/dist`. Todas las rutas son relativas, así que también funciona dentro de una subcarpeta.
 
-Cada compilación cambia el nombre de la caché, así que al publicar una versión nueva el teléfono la descarga entera y borra la anterior. Los repertorios de ejemplo, el catálogo de aperturas y el motor (1,8 MB) van en esa caché: se pueden añadir repertorios y analizar partidas ya importadas sin conexión. Traer partidas nuevas sí necesita conexión.
+Cada compilación cambia el nombre de la caché, así que al publicar una versión nueva el teléfono la descarga entera y borra la anterior. Los repertorios de ejemplo, el catálogo de aperturas, su análisis con Stockfish y el motor (1,8 MB) van en esa caché: se pueden añadir repertorios y analizar partidas ya importadas sin conexión. Traer partidas nuevas sí necesita conexión.
 
 ## Probar el laboratorio en tu celular
 
@@ -221,15 +246,19 @@ packages/adapters/    Implementan los puertos del núcleo con tecnología concre
 packages/core/        Sin dependencias de plataforma ni de librerías
   domain/             Ajedrez, evaluación del motor, reglas de un buen puzzle,
                       Glicko-2, la partida de un puzzle (PuzzleRun) y, en openings/,
-                      el catálogo de aperturas (OpeningCatalog), el repertorio
-                      compilado (RepertoireBook), la repetición
+                      el catálogo de aperturas (OpeningCatalog), su análisis
+                      con Stockfish (OpeningAnalysis), cómo completa tus
+                      líneas (LineEnrichment) y las evalúa (LineInsight), el
+                      repertorio compilado (RepertoireBook), la repetición
                       espaciada, la práctica de una línea (LineDrill) y el
-                      nivel de cada línea (LineMastery); en games/,
+                      nivel de cada línea (LineMastery); en engine/, la
+                      calificación de una jugada (MoveJudgement); en games/,
                       tus partidas, la calificación de tus jugadas, las
                       estadísticas y las reglas que encuentran tus puntos débiles
   application/        Casos de uso (GeneratePuzzles, StartTraining, PickNextPuzzle,
                       ImportRepertoire, CatalogOpenings, ChooseNextLine,
-                      StartLineExam, ListLines,
+                      StartLineExam, ListLines, AnalyzeOpeningCatalog,
+                      LiveEvaluation,
                       ImportGames, AnalyzeGames,
                       BuildWeaknessProfile…), la muestra de puzzles de otras
                       fuentes (PuzzleSampler) y sus puertos
@@ -245,14 +274,14 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 
 | Patrón | Dónde |
 | --- | --- |
-| Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `OpeningCatalogSource`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
+| Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `OpeningCatalogSource`, `OpeningAnalysisSource`, `LiveEvaluator`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
 | Strategy | `SolverMovePolicy` (mate / ventaja), `DifficultyEstimator`, formatos JSON y JSONL, `PuzzleSelectionStrategy`, `PuzzleWeighting` (`WeaknessWeighting`), `ReviewScheduler` (escalera de intervalos), `LineSelectionStrategy` (repasos primero) |
 | Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale (y si toca repetir la línea de memoria); los presenters solo la siguen |
 | Decorator | `SoundingBoard` envuelve cualquier tablero: dibuja lo mismo y, si lo nuevo es una jugada, la hace sonar. Los presenters no saben que hay sonido |
 | Composite | `CompositeThemeDetector` reúne detectores de temas independientes; `CompositePuzzleCatalog` junta los puzzles incluidos con los de tus partidas |
 | Specification | Reglas de calidad (`ConvertsAdvantage`, `NotTrivialRecapture`) y de puntos débiles (`FindingRule`: `WeakPhaseRule`, `TimePressureRule`…) |
 | Builder | `SolutionWalk` construye la línea de solución jugada a jugada; `GameStatisticsBuilder` acumula partidas, análisis y desvíos |
-| Observer | `GenerationObserver` y `AnalysisObserver` informan del progreso sin acoplar el caso de uso a la interfaz |
+| Observer | `GenerationObserver`, `AnalysisObserver` y `CatalogAnalysisObserver` informan del progreso sin acoplar el caso de uso a la interfaz; `SearchWatcher` sigue una búsqueda del motor profundidad a profundidad y puede pedirle que pare |
 | Facade | `GeneratePuzzles` coordina escaneo, verificación, reglas y creación; `Training`, `OpeningsTrainer` y `GameInsights` reúnen los casos de uso de cada pestaña |
 | Factory | `createPuzzleGenerator`, `createPuzzleCrafter`, `createStockfishEngine`, `PuzzleFactory`, `createTraining`, `createOpeningsTrainer`, `createGameInsights` |
 | Anti-corruption layer | `ChessComGameMapper` traduce las partidas de Chess.com (códigos de resultado, ritmos, URL de aperturas, relojes del PGN) al modelo del dominio; `LichessPuzzleCsv` y `LichessOpeningsTsv` hacen lo mismo con los puzzles y el catálogo de aperturas de Lichess |

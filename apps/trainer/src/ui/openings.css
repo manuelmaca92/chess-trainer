@@ -309,3 +309,76 @@
 .level-legend-list dd {
   font-size: 0.9rem;
 }
+
+/*
+ * Barra de evaluación junto al tablero, como en el análisis de Chess.com: la parte clara es la ventaja de
+ * las blancas. Se gira con el tablero y, oculta, conserva su sitio para que el tablero no cambie de tamaño.
+ */
+.board-with-eval {
+  display: grid;
+  grid-template-columns: 1.15rem minmax(0, 1fr);
+  gap: 0.35rem;
+}
+
+.eval-bar {
+  position: relative;
+  overflow: hidden;
+  /* El borde oscuro separa la parte blanca del fondo claro de la página. */
+  border: 1px solid #403d39;
+  border-radius: 4px;
+  background: #403d39;
+}
+
+.eval-bar.is-off {
+  visibility: hidden;
+}
+
+.eval-bar-white {
+  position: absolute;
+  inset: auto 0 0;
+  height: 50%;
+  background: #f3f0e9;
+  transition: height 0.4s ease;
+}
+
+.eval-bar[data-orientation='black'] .eval-bar-white {
+  inset: 0 0 auto;
+}
+
+.eval-bar-label {
+  position: absolute;
+  inset-inline: 0;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.eval-bar[data-leader='white'] .eval-bar-label {
+  color: #403d39;
+}
+
+.eval-bar[data-leader='black'] .eval-bar-label {
+  color: #f3f0e9;
+}
+
+/* La cifra va en el extremo de quien va mejor. */
+.eval-bar[data-orientation='white'][data-leader='white'] .eval-bar-label,
+.eval-bar[data-orientation='black'][data-leader='black'] .eval-bar-label {
+  bottom: 0.3rem;
+}
+
+.eval-bar[data-orientation='white'][data-leader='black'] .eval-bar-label,
+.eval-bar[data-orientation='black'][data-leader='white'] .eval-bar-label {
+  top: 0.3rem;
+}
+
+/* Mientras el motor del celular piensa, la cifra se atenúa: todavía puede cambiar. */
+.eval-bar.is-thinking .eval-bar-label {
+  opacity: 0.55;
+}
+
+.line-evaluation {
+  margin: 0;
+  font-size: 0.85rem;
+}

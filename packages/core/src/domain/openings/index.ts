@@ -1,5 +1,8 @@
 /** Exportaciones del dominio de aperturas (fase 3). */
 export { OpeningCatalog, choosingColorOf, parentNameOf, type NamedOpening, type OpeningGroup } from './OpeningCatalog';
+export { OpeningAnalysis, catalogPositions, type AnalyzedPosition, type CatalogPosition } from './OpeningAnalysis';
+export { DEFAULT_ENRICHMENT_SETTINGS, enrichRepertoire, type EnrichmentSettings } from './LineEnrichment';
+export { lineInsightOf, type LineInsight } from './LineInsight';
 export {
   STANDARD_START_FEN,
   positionKey,

@@ -1,8 +1,10 @@
 import type { RepertoireSummary } from '@chess-trainer/core';
+import { judgementMark } from '../openings/moveList';
 import { openingLabel } from '../openings/openingNames';
-import type { DrillSessionKind, DrillStatus, ExamResult, LineDrillView, LineResult } from '../openings/OpeningsPorts';
+import type { DrillSessionKind, DrillStatus, EvaluationBar, ExamResult, FlawJudgement, LineDrillView, LineResult } from '../openings/OpeningsPorts';
 import { count } from './countText';
 import { element } from './dom';
+import { barLabel, evaluationText, scoreText } from './evaluationText';
 import { formatDue } from './formatDue';
 import { LEVEL_NAMES } from './masteryText';
 import type { OpeningsScreens } from './OpeningsScreens';
@@ -12,7 +14,7 @@ type StatusOf<K extends StatusKind> = Extract<DrillStatus, { kind: K }>;
 
 const STATUS_TEXT: { readonly [K in StatusKind]: (status: StatusOf<K>) => string } = {
   loading: () => 'Preparando la línea…',
-  learn: ({ move }) => `Jugada nueva: ${move}. Juégala siguiendo la flecha.`,
+  learn: (status) => learnText(status),
   review: () => 'Tu turno: ¿qué juegas aquí?',
   correct: () => '¡Bien!',
   wrong: ({ move }) => `${move} no es la jugada de tu repertorio.`,
@@ -37,11 +39,26 @@ const SESSION_LABELS: Readonly<Record<DrillSessionKind, { readonly back: string;
   exam: { back: '← Líneas', next: 'Volver a las líneas' },
 };
 
+/** Qué es la jugada del rival que castigas: con ?! basta aprovecharla; con ? o ??, castigarla. */
+const FLAW_TEXT: Readonly<Record<FlawJudgement, { readonly name: string; readonly verb: string }>> = {
+  inaccuracy: { name: 'una jugada dudosa', verb: 'aprovéchala' },
+  mistake: { name: 'un error', verb: 'castígala' },
+  blunder: { name: 'un error grave', verb: 'castígala' },
+};
+
+function learnText({ move, punish, flaw }: StatusOf<'learn'>): string {
+  const own = flaw === undefined ? '' : ` Stockfish la marca con ${judgementMark(flaw)}, pero es la jugada de esta apertura.`;
+  if (punish === undefined) return `Jugada nueva: ${move}. Juégala siguiendo la flecha.${own}`;
+  const { name, verb } = FLAW_TEXT[punish.judgement];
+  return `${punish.move}${judgementMark(punish.judgement)} es ${name}: ${verb} con ${move}, siguiendo la flecha.${own}`;
+}
+
 function lineDoneText(result: LineResult): string {
   const sentences = [
     result.exam === undefined ? gradesText(result) : examText(result.exam, result.learned),
     recallText(result.recallRounds),
     `Nivel de la línea: ${LEVEL_NAMES[result.level]}.`,
+    result.evaluation === undefined ? '' : `Stockfish al final: ${evaluationText(result.evaluation)}.`,
   ];
   return sentences.filter((sentence) => sentence !== '').join(' ');
 }
@@ -76,6 +93,9 @@ export class DomLineDrillView implements LineDrillView {
   private readonly backButton = element('drill-back', HTMLButtonElement);
   private readonly nextButton = element('drill-next', HTMLButtonElement);
   private readonly learnMoreButton = element('drill-learn-more', HTMLButtonElement);
+  private readonly evalBar = element('drill-eval', HTMLDivElement);
+  private readonly evalWhite = element('drill-eval-white', HTMLDivElement);
+  private readonly evalLabel = element('drill-eval-label', HTMLSpanElement);
 
   constructor(private readonly screens: OpeningsScreens) {}
 
@@ -97,6 +117,7 @@ export class DomLineDrillView implements LineDrillView {
     this.moves.textContent = '';
     this.backButton.textContent = SESSION_LABELS[session].back;
     this.nextButton.textContent = SESSION_LABELS[session].next;
+    this.showEvaluation(undefined);
     this.screens.show('drill');
   }
 
@@ -107,6 +128,21 @@ export class DomLineDrillView implements LineDrillView {
 
   showMoves(moves: string): void {
     this.moves.textContent = moves;
+  }
+
+  /** Oculta, la barra conserva su sitio: así el tablero no cambia de tamaño al aparecer o desaparecer. */
+  showEvaluation(bar: EvaluationBar | undefined): void {
+    this.evalBar.classList.toggle('is-off', bar === undefined);
+    this.evalBar.classList.toggle('is-thinking', bar?.thinking === true);
+    this.evalBar.setAttribute('aria-hidden', String(bar === undefined));
+    if (bar === undefined) return;
+    const { evaluation, orientation, thinking } = bar;
+    this.evalBar.dataset.orientation = orientation;
+    this.evalBar.dataset.leader = evaluation.whiteShare >= 0.5 ? 'white' : 'black';
+    this.evalWhite.style.height = `${(evaluation.whiteShare * 100).toFixed(1)}%`;
+    this.evalLabel.textContent = barLabel(evaluation.whiteScore);
+    const source = thinking ? 'Stockfish está pensando' : 'Evaluación de Stockfish';
+    this.evalBar.setAttribute('aria-label', `${source}: ${scoreText(evaluation.whiteScore)}`);
   }
 
   showStatus(status: DrillStatus): void {

@@ -1,8 +1,18 @@
-import type { ChessPosition, LinePly, UciMove } from '@chess-trainer/core';
+import type { ChessPosition, LinePly, MoveJudgement, UciMove } from '@chess-trainer/core';
 
-/** "1. d4 d5 2. Bf4": la notación habitual, con el número de jugada sacado del FEN de cada posición. */
-export function moveListOf(plies: readonly LinePly[]): string {
-  return plies.map((ply, index) => numbered(ply, index === 0)).join(' ');
+/** Las marcas habituales de los comentarios de ajedrez: ?! dudosa, ? error, ?? error grave. */
+const MARKS: Readonly<Record<MoveJudgement, string>> = { good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
+
+export function judgementMark(judgement: MoveJudgement | undefined): string {
+  return judgement === undefined ? '' : MARKS[judgement];
+}
+
+/**
+ * "1. d4 d5 2. Bf4": la notación habitual, con el número de jugada sacado del FEN de cada posición. Con
+ * `judgements` (la calificación de cada jugada), las dudosas llevan su marca: "3… f5?!".
+ */
+export function moveListOf(plies: readonly LinePly[], judgements: readonly (MoveJudgement | undefined)[] = []): string {
+  return plies.map((ply, index) => `${numbered(ply, index === 0)}${judgementMark(judgements[index])}`).join(' ');
 }
 
 /** Una jugada suelta con su número: "2. Bf4" o "7… Bb4". */

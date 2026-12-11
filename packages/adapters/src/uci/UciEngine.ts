@@ -1,4 +1,5 @@
-import type { AnalysisLimit, AnalysisRequest, ChessEngine, EngineAnalysis } from '@chess-trainer/core';
+import type { AnalysisLimit, AnalysisRequest, ChessEngine, EngineAnalysis, SearchWatcher } from '@chess-trainer/core';
+import { SearchFollower } from './SearchFollower';
 import { SerialTaskQueue } from './SerialTaskQueue';
 import { UciChannel } from './UciChannel';
 import { UciSearchCollector } from './UciSearchCollector';
@@ -41,8 +42,8 @@ export class UciEngine implements ChessEngine {
     return new UciEngine(transport, channel, name);
   }
 
-  analyse(request: AnalysisRequest): Promise<EngineAnalysis> {
-    return this.queue.run(() => this.search(request));
+  analyse(request: AnalysisRequest, watcher?: SearchWatcher): Promise<EngineAnalysis> {
+    return this.queue.run(() => this.search(request, watcher));
   }
 
   dispose(): Promise<void> {
@@ -52,12 +53,17 @@ export class UciEngine implements ChessEngine {
     });
   }
 
-  private async search(request: AnalysisRequest): Promise<EngineAnalysis> {
-    await this.applyMultiPv(request.multiPv);
+  private async search(request: AnalysisRequest, watcher?: SearchWatcher): Promise<EngineAnalysis> {
     const collector = new UciSearchCollector();
+    // Si dejó de interesar mientras esperaba su turno, ni siquiera empieza.
+    if (watcher?.stopRequested === true) return collector.toAnalysis();
+    await this.applyMultiPv(request.multiPv);
+    const follower = new SearchFollower(collector, watcher, () => {
+      this.channel.send('stop');
+    });
     await this.channel.request({
       commands: [`position fen ${request.fen}`, toGoCommand(request.limit)],
-      isLastLine: (line) => collector.accept(line),
+      isLastLine: (line) => follower.accept(line),
     });
     return collector.toAnalysis();
   }

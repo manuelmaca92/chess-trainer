@@ -31,6 +31,11 @@ export class UciSearchCollector {
     return false;
   }
 
+  /** Profundidad de la mejor variante recibida hasta ahora (0 si aún no hay ninguna). */
+  get bestLineDepth(): number {
+    return this.linesByRank.get(1)?.depth ?? 0;
+  }
+
   toAnalysis(): EngineAnalysis {
     const lines = [...this.linesByRank.entries()].sort(([rankA], [rankB]) => rankA - rankB).map(([, line]) => line);
     return { lines, ...this.statistics, bestMoveStableFromDepth: this.stableDepthOf(lines[0]) };

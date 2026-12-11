@@ -1,4 +1,4 @@
-import { AnalysisLimit } from '@chess-trainer/core';
+import { AnalysisLimit, type EngineAnalysis, type SearchWatcher } from '@chess-trainer/core';
 import { describe, expect, it } from 'vitest';
 import { TransportEvents, UciEngine, UciEngineError, type UciTransport } from '../../src/index';
 
@@ -48,6 +48,33 @@ const stockfishLike: Responder = (command) => {
 };
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+/** Quien mira la barra: apunta lo que ve el motor y, si se lo piden, deja de interesarle. */
+class RecordingWatcher implements SearchWatcher {
+  readonly seen: string[] = [];
+  stopRequested = false;
+
+  constructor(private readonly stopAfter = Infinity) {}
+
+  progressed(analysis: EngineAnalysis): void {
+    this.seen.push(`${analysis.lines[0]?.depth ?? 0}: ${analysis.lines[0]?.score.toString() ?? '?'}`);
+    if (this.seen.length >= this.stopAfter) this.stopRequested = true;
+  }
+}
+
+/** Un motor que piensa por profundidades y solo termina cuando se le pide parar. */
+const thinkingUntilStopped: Responder = (command) => {
+  if (command.startsWith('go')) {
+    return [
+      'info depth 1 score cp 10 nodes 20 pv e2e4',
+      'info depth 2 score lowerbound cp 50 nodes 90 pv e2e4',
+      'info depth 2 score cp 30 nodes 100 pv d2d4 d7d5',
+      'info depth 3 currmove e2e4 currmovenumber 1',
+    ];
+  }
+  if (command === 'stop') return ['bestmove d2d4'];
+  return stockfishLike(command);
+};
 
 describe('UciEngine', () => {
   it('hace el saludo UCI, lee el nombre y aplica las opciones', async () => {
@@ -99,6 +126,30 @@ describe('UciEngine', () => {
     await engine.analyse({ fen: START, limit: AnalysisLimit.capped(100_000, 1_000), multiPv: 1 });
 
     expect(transport.sent.at(-1)).toBe('go nodes 100000 movetime 1000');
+  });
+
+  it('avisa de cada profundidad completa y, si ya no interesa, le pide al motor que pare', async () => {
+    const transport = new FakeUciTransport(thinkingUntilStopped);
+    const engine = await UciEngine.connect(transport);
+    const watcher = new RecordingWatcher(2);
+
+    const analysis = await engine.analyse({ fen: START, limit: AnalysisLimit.capped(2_000_000, 1_000), multiPv: 1 }, watcher);
+
+    expect(watcher.seen).toEqual(['1: +0.10', '2: +0.30']);
+    expect(transport.sent.at(-1)).toBe('stop');
+    expect(analysis.lines[0]?.moves).toEqual(['d2d4', 'd7d5']);
+  });
+
+  it('una búsqueda que dejó de interesar mientras esperaba su turno no llega a empezar', async () => {
+    const transport = new FakeUciTransport(stockfishLike);
+    const engine = await UciEngine.connect(transport);
+    const watcher = new RecordingWatcher();
+    watcher.stopRequested = true;
+
+    const analysis = await engine.analyse({ fen: START, limit: AnalysisLimit.nodes(10), multiPv: 1 }, watcher);
+
+    expect(analysis.lines).toEqual([]);
+    expect(transport.sent.at(-1)).toBe('isready');
   });
 
   it('falla con un error claro si el motor se cierra en plena búsqueda', async () => {

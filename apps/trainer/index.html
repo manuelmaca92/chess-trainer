@@ -183,7 +183,13 @@
             <strong id="drill-title" class="drill-title"></strong>
           </header>
           <p id="drill-stats" class="stats"></p>
-          <div id="opening-board" class="board"></div>
+          <div class="board-with-eval">
+            <div id="drill-eval" class="eval-bar is-off" role="img" aria-hidden="true">
+              <div id="drill-eval-white" class="eval-bar-white"></div>
+              <span id="drill-eval-label" class="eval-bar-label"></span>
+            </div>
+            <div id="opening-board" class="board"></div>
+          </div>
           <p id="drill-status" class="status" role="status"></p>
           <p id="drill-moves" class="moves"></p>
           <div class="actions">

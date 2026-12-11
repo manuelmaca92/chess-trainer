@@ -1,5 +1,6 @@
 import type { Color } from '../../domain/chess/Color';
 import type { Fen } from '../../domain/chess/Fen';
+import type { AnalyzedPosition } from '../../domain/openings/OpeningAnalysis';
 import type { NamedOpening } from '../../domain/openings/OpeningCatalog';
 import type { Repertoire, RepertoireLine } from '../../domain/openings/Repertoire';
 import type { CardProgress } from '../../domain/openings/SpacedRepetition';
@@ -50,4 +51,9 @@ export interface RepertoireLibrary {
 /** El catálogo de aperturas con nombre (en la app, el de Lichess, que viaja con ella). */
 export interface OpeningCatalogSource {
   list(): Promise<readonly NamedOpening[]>;
+}
+
+/** El análisis de Stockfish de las posiciones del catálogo (en la app, un archivo que viaja con ella). */
+export interface OpeningAnalysisSource {
+  load(): Promise<readonly AnalyzedPosition[]>;
 }

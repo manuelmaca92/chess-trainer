@@ -1,9 +1,11 @@
 import type { ChessPositionFactory } from '../../domain/chess/ChessPosition';
+import { enrichRepertoire } from '../../domain/openings/LineEnrichment';
 import type { Repertoire } from '../../domain/openings/Repertoire';
 import { RepertoireBook } from '../../domain/openings/RepertoireBook';
 import type { ProgressByKey } from '../../domain/openings/RepertoireProgress';
 import type { ReviewSchedule } from '../../domain/openings/SpacedRepetition';
 import type { RepertoireRepository, ReviewRepository } from '../ports/OpeningsPorts';
+import type { CatalogAnalysis } from './CatalogAnalysis';
 
 export class RepertoireNotFoundError extends Error {
   constructor(readonly id: string) {
@@ -13,8 +15,8 @@ export class RepertoireNotFoundError extends Error {
 }
 
 /**
- * Compila cada repertorio una sola vez y lo recuerda. Es seguro porque el id de un repertorio
- * depende de su contenido: si las jugadas cambian, es otro repertorio.
+ * Compila cada repertorio una sola vez, completado con el análisis del catálogo, y lo recuerda. Es seguro
+ * porque el id de un repertorio depende de su contenido: si las jugadas cambian, es otro repertorio.
  */
 export class RepertoireBooks {
   private readonly cache = new Map<string, RepertoireBook>();
@@ -22,6 +24,7 @@ export class RepertoireBooks {
   constructor(
     private readonly repertoires: RepertoireRepository,
     private readonly positions: ChessPositionFactory,
+    private readonly analysis: CatalogAnalysis,
   ) {}
 
   async get(id: string): Promise<RepertoireBook> {
@@ -29,21 +32,21 @@ export class RepertoireBooks {
     if (cached !== undefined) return cached;
     const repertoire = await this.repertoires.get(id);
     if (repertoire === undefined) throw new RepertoireNotFoundError(id);
-    return this.remember(this.compile(repertoire));
+    return this.bookOf(repertoire);
   }
 
-  bookOf(repertoire: Repertoire): RepertoireBook {
-    return this.cache.get(repertoire.id) ?? this.remember(this.compile(repertoire));
-  }
-
-  /** Compila sin recordar: para validar un repertorio antes de guardarlo. */
-  compile(repertoire: Repertoire): RepertoireBook {
-    return RepertoireBook.compile(repertoire, this.positions);
-  }
-
-  remember(book: RepertoireBook): RepertoireBook {
-    this.cache.set(book.repertoire.id, book);
+  async bookOf(repertoire: Repertoire): Promise<RepertoireBook> {
+    const cached = this.cache.get(repertoire.id);
+    if (cached !== undefined) return cached;
+    const enriched = enrichRepertoire(repertoire, await this.analysis.get(), this.positions);
+    const book = RepertoireBook.compile(enriched, this.positions);
+    this.cache.set(repertoire.id, book);
     return book;
+  }
+
+  /** Compila el repertorio tal como viene, sin recordarlo: para validarlo antes de guardarlo. */
+  validate(repertoire: Repertoire): RepertoireBook {
+    return RepertoireBook.compile(repertoire, this.positions);
   }
 
   forget(id: string): void {

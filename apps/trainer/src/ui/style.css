@@ -528,12 +528,14 @@ body {
 }
 
 .status[data-kind='learn'],
+.status[data-kind='recall-start'],
 .status[data-kind='line-done'] {
   color: var(--success);
 }
 
 .status[data-kind='wrong'],
-.status[data-kind='retry'] {
+.status[data-kind='retry'],
+.status[data-kind='recall-again'] {
   color: var(--danger);
 }
 

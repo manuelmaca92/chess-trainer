@@ -16,6 +16,11 @@ export interface BookLine {
   readonly plies: readonly LinePly[];
 }
 
+/** Claves de las jugadas tuyas de una línea, en orden. */
+export function userKeysOf(line: BookLine): string[] {
+  return line.plies.filter((ply) => ply.byUser).map((ply) => ply.key);
+}
+
 /** Dos líneas piden jugadas distintas en la misma posición: se conserva la primera y la otra línea se corta ahí. */
 export interface RepertoireConflict {
   readonly key: string;

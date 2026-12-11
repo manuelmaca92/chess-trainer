@@ -7,6 +7,8 @@ export interface RepertoireListDependencies {
   readonly view: RepertoireListView;
   /** Se llama cuando el usuario quiere practicar un repertorio. */
   readonly onTrain: (repertoireId: string) => void;
+  /** Se llama cuando el usuario quiere ver las líneas de un repertorio y su nivel. */
+  readonly onShowLines: (repertoireId: string) => void;
 }
 
 /** Presenter de la lista de tus repertorios y de la importación de PGN (el catálogo lo lleva el explorador). */
@@ -20,8 +22,9 @@ export class RepertoireListPresenter {
   }
 
   async start(): Promise<void> {
-    const { trainer, view, onTrain } = this.dependencies;
+    const { trainer, view, onTrain, onShowLines } = this.dependencies;
     view.onTrain(onTrain);
+    view.onShowLines(onShowLines);
     view.onRemove((id) => void this.runner.run(() => this.remove(id)));
     view.onImport(
       (request) => void this.runner.run(() => this.add(() => trainer.importPgn(request.pgn, { name: request.name, color: request.color }))),

@@ -1,4 +1,19 @@
-/* Aperturas: tus repertorios, el explorador del catálogo y la ficha de cada apertura. */
+/* Aperturas: tus repertorios, sus líneas, el explorador del catálogo y la ficha de cada apertura. */
+
+/* Colores de los niveles de una línea, de nueva a dominada. */
+:root {
+  --level-seen: #9a6700;
+  --level-learned: #2f6690;
+  --level-consolidated: #2f6f4f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --level-seen: #e3b341;
+    --level-learned: #79b8e8;
+    --level-consolidated: #6fbf8f;
+  }
+}
 
 .visually-hidden {
   position: absolute;
@@ -200,4 +215,97 @@
 .detail-meta {
   font-size: 0.9rem;
   text-align: center;
+}
+
+/* Las líneas de un repertorio y su nivel */
+.line-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line-row {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+}
+
+.line-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.line-detail {
+  font-size: 0.85rem;
+}
+
+.line-moves {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.line-weakest {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+
+.level-chip {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.level-chip[data-level='seen'] {
+  color: var(--level-seen);
+  border-color: currentcolor;
+}
+
+.level-chip[data-level='learned'] {
+  color: var(--level-learned);
+  border-color: currentcolor;
+}
+
+.level-chip[data-level='consolidated'] {
+  color: var(--level-consolidated);
+  border-color: currentcolor;
+}
+
+.level-chip[data-level='mastered'] {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.level-legend summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.level-legend-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.level-legend-list dt,
+.level-legend-list dd {
+  margin: 0;
+}
+
+.level-legend-list dd {
+  font-size: 0.9rem;
 }

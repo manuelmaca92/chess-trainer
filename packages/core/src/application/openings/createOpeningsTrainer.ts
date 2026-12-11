@@ -14,21 +14,27 @@ import type {
   ReviewRepository,
 } from '../ports/OpeningsPorts';
 import { CatalogOpenings } from './CatalogOpenings';
+import {
+  ChooseNextLine,
+  ListLines,
+  RecordLineResults,
+  StartLineExam,
+  type LineAssignment,
+  type LineRecord,
+  type NextLineOptions,
+  type RepertoireLines,
+} from './LinePractice';
 import { DueFirstLineSelection, type LineSelectionStrategy } from './LineSelection';
 import { RepertoireBooks } from './RepertoireBooks';
 import {
   AddFromLibrary,
-  ChooseNextLine,
   DEFAULT_OPENINGS_SETTINGS,
   ImportRepertoire,
   ListRepertoires,
-  RecordLineResults,
   RemoveRepertoire,
   RepertoireSaver,
   type ImportOptions,
   type ImportResult,
-  type LineAssignment,
-  type NextLineOptions,
   type OpeningsSettings,
 } from './OpeningsUseCases';
 
@@ -44,7 +50,11 @@ export interface OpeningsTrainer {
   importPgn(text: string, options: ImportOptions): Promise<ImportResult>;
   remove(id: string): Promise<void>;
   nextLine(id: string, options?: NextLineOptions): Promise<LineAssignment>;
-  record(id: string, outcomes: readonly DrillOutcome[]): Promise<RepertoireSummary>;
+  /** Las líneas de un repertorio con el nivel de cada una. */
+  lines(id: string): Promise<RepertoireLines>;
+  /** Examinarte de una línea concreta: todas tus jugadas, sin flechas. */
+  exam(id: string, lineIndex: number): Promise<LineAssignment>;
+  record(id: string, lineIndex: number, outcomes: readonly DrillOutcome[]): Promise<LineRecord>;
 }
 
 export interface OpeningsDependencies {
@@ -71,6 +81,8 @@ export function createOpeningsTrainer(dependencies: OpeningsDependencies): Openi
   const remove = new RemoveRepertoire(context);
   const next = new ChooseNextLine(context, dependencies.selection ?? new DueFirstLineSelection(), dependencies.settings ?? DEFAULT_OPENINGS_SETTINGS);
   const record = new RecordLineResults(context, dependencies.scheduler ?? new IntervalLadderScheduler());
+  const lines = new ListLines(context);
+  const exam = new StartLineExam(context);
   return {
     list: () => list.execute(),
     library: () => library.list(),
@@ -80,6 +92,8 @@ export function createOpeningsTrainer(dependencies: OpeningsDependencies): Openi
     importPgn: (text, options) => importer.execute(text, options),
     remove: (id) => remove.execute(id),
     nextLine: (id, options) => next.execute(id, options),
-    record: (id, outcomes) => record.execute(id, outcomes),
+    lines: (id) => lines.execute(id),
+    exam: (id, lineIndex) => exam.execute(id, lineIndex),
+    record: (id, lineIndex, outcomes) => record.execute(id, lineIndex, outcomes),
   };
 }

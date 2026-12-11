@@ -19,10 +19,18 @@ import {
   WorkerEngineLauncher,
   openChessTrainerDatabase,
 } from '@chess-trainer/adapters/browser';
-import { CompositePuzzleCatalog, createGameInsights, createOpeningsTrainer, createTraining, type GameInsights } from '@chess-trainer/core';
+import {
+  CompositePuzzleCatalog,
+  createGameInsights,
+  createOpeningsTrainer,
+  createTraining,
+  type GameInsights,
+  type OpeningsTrainer,
+} from '@chess-trainer/core';
 import { GamesPresenter } from './games/GamesPresenter';
 import { LineDrillPresenter } from './openings/LineDrillPresenter';
 import { OpeningExplorerPresenter } from './openings/OpeningExplorerPresenter';
+import { RepertoireLinesPresenter } from './openings/RepertoireLinesPresenter';
 import { RepertoireListPresenter } from './openings/RepertoireListPresenter';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { SoundingBoard } from './sound/SoundingBoard';
@@ -32,6 +40,7 @@ import { ChessgroundBoard } from './ui/ChessgroundBoard';
 import { DomGamesView } from './ui/DomGamesView';
 import { DomLineDrillView } from './ui/DomLineDrillView';
 import { DomOpeningExplorerView } from './ui/DomOpeningExplorerView';
+import { DomRepertoireLinesView } from './ui/DomRepertoireLinesView';
 import { DomRepertoireListView } from './ui/DomRepertoireListView';
 import { DomTrainerView } from './ui/DomTrainerView';
 import { element } from './ui/dom';
@@ -88,8 +97,8 @@ function startPuzzles(stores: Stores, insights: GameInsights, view: DomTrainerVi
   return new TrainerPresenter({ training, positions, view, board, pause }).start();
 }
 
-function startOpenings(repository: IndexedDbOpeningsRepository, promotions: PromotionPicker): Promise<void> {
-  const trainer = createOpeningsTrainer({
+function openingsTrainerFor(repository: IndexedDbOpeningsRepository): OpeningsTrainer {
+  return createOpeningsTrainer({
     repertoires: repository,
     reviews: repository,
     parser: new PgnRepertoireParser(),
@@ -98,22 +107,54 @@ function startOpenings(repository: IndexedDbOpeningsRepository, promotions: Prom
     positions,
     clock,
   });
+}
+
+/** La práctica y las líneas de un repertorio se llaman entre sí: examinarse de una línea y volver a ellas. */
+function startPractice(trainer: OpeningsTrainer, screens: OpeningsScreens, board: SoundingBoard, showList: () => void) {
+  const drill = new LineDrillPresenter({
+    trainer,
+    view: new DomLineDrillView(screens),
+    board,
+    pause,
+    onClose: (id, session) => {
+      if (session === 'exam') void lines.open(id);
+      else showList();
+    },
+  });
+  const lines = new RepertoireLinesPresenter({
+    trainer,
+    view: new DomRepertoireLinesView(screens),
+    onExam: (id, lineIndex) => void drill.exam(id, lineIndex),
+    onClose: showList,
+  });
+  drill.start();
+  lines.start();
+  return { drill, lines };
+}
+
+function startOpenings(repository: IndexedDbOpeningsRepository, promotions: PromotionPicker): Promise<void> {
+  const trainer = openingsTrainerFor(repository);
   const screens = new OpeningsScreens({
     list: element('repertoire-list', HTMLElement),
     detail: element('opening-detail', HTMLElement),
+    lines: element('repertoire-lines', HTMLElement),
     drill: element('line-drill', HTMLElement),
   });
-  const board = boardIn('opening-board', promotions);
-  const drill = new LineDrillPresenter({ trainer, view: new DomLineDrillView(screens), board, pause, onClose: () => void list.show() });
-  const list = new RepertoireListPresenter({ trainer, view: new DomRepertoireListView(screens), onTrain: (id) => void drill.open(id) });
+  const showList = (): void => void list.show();
+  const { drill, lines } = startPractice(trainer, screens, boardIn('opening-board', promotions), showList);
+  const list = new RepertoireListPresenter({
+    trainer,
+    view: new DomRepertoireListView(screens),
+    onTrain: (id) => void drill.open(id),
+    onShowLines: (id) => void lines.open(id),
+  });
   const explorer = new OpeningExplorerPresenter({
     trainer,
     positions,
     view: new DomOpeningExplorerView(screens),
     onTrain: (id) => void drill.open(id),
-    onClose: () => void list.show(),
+    onClose: showList,
   });
-  drill.start();
   return Promise.all([list.start(), explorer.start()]).then(() => undefined);
 }
 

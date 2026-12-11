@@ -151,6 +151,32 @@
           </section>
         </div>
 
+        <div id="repertoire-lines" class="screen" hidden>
+          <header class="drill-header">
+            <button id="lines-back" class="link-button" type="button">← Repertorios</button>
+            <strong id="lines-title" class="drill-title"></strong>
+          </header>
+          <p id="lines-levels" class="stats"></p>
+          <details class="card level-legend">
+            <summary>¿Qué significa cada nivel?</summary>
+            <dl class="level-legend-list">
+              <dt><span class="level-chip" data-level="new">Nueva</span></dt>
+              <dd>Aún no la has jugado.</dd>
+              <dt><span class="level-chip" data-level="seen">Vista</span></dt>
+              <dd>La jugaste con la flecha, pero aún no de memoria.</dd>
+              <dt><span class="level-chip" data-level="learned">Aprendida</span></dt>
+              <dd>La jugaste entera de memoria, sin flechas.</dd>
+              <dt><span class="level-chip" data-level="consolidated">Consolidada</span></dt>
+              <dd>Aguantó sin fallos los repasos hasta el de 3 días.</dd>
+              <dt><span class="level-chip" data-level="mastered">Dominada</span></dt>
+              <dd>Aguantó sin fallos los repasos hasta el de 2 semanas.</dd>
+            </dl>
+            <p class="muted">Una línea tiene el nivel de su jugada más floja. Si fallas una jugada, vuelve a subir desde abajo.</p>
+          </details>
+          <p id="lines-message" class="message" role="status" hidden></p>
+          <ol id="lines-list" class="line-list"></ol>
+        </div>
+
         <div id="line-drill" class="screen trainer" hidden>
           <header class="drill-header">
             <button id="drill-back" class="link-button" type="button">← Repertorios</button>

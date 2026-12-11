@@ -1,7 +1,9 @@
 import type { Color, ImportResult, RepertoireSummary } from '@chess-trainer/core';
 import type { ImportRequest, LibraryMessage, RepertoireListView } from '../openings/OpeningsPorts';
 import { openingLabel } from '../openings/openingNames';
+import { count } from './countText';
 import { element, textElement } from './dom';
+import { levelCountsText } from './masteryText';
 import type { OpeningsScreens } from './OpeningsScreens';
 
 const COLOR_LABELS: Readonly<Record<Color, string>> = { white: '♔ Con blancas', black: '♚ Con negras' };
@@ -34,10 +36,6 @@ function skippedText(skipped: number): string {
     : `Se omitieron ${skipped} capítulos de otra variante o que empiezan en otra posición.`;
 }
 
-function count(amount: number, singular: string, plural: string): string {
-  return `${amount} ${amount === 1 ? singular : plural}`;
-}
-
 function trainLabel(summary: RepertoireSummary): string {
   if (summary.due > 0) return `Repasar (${summary.due})`;
   return summary.fresh > 0 ? 'Aprender' : 'Abrir';
@@ -52,6 +50,7 @@ export class DomRepertoireListView implements RepertoireListView {
   private readonly name = element('import-name', HTMLInputElement);
   private readonly message = element('library-message', HTMLParagraphElement);
   private trainHandler: (id: string) => void = () => undefined;
+  private linesHandler: (id: string) => void = () => undefined;
   private removeHandler: (id: string) => void = () => undefined;
 
   constructor(private readonly screens: OpeningsScreens) {
@@ -60,6 +59,10 @@ export class DomRepertoireListView implements RepertoireListView {
 
   onTrain(handler: (repertoireId: string) => void): void {
     this.trainHandler = handler;
+  }
+
+  onShowLines(handler: (repertoireId: string) => void): void {
+    this.linesHandler = handler;
   }
 
   onRemove(handler: (repertoireId: string) => void): void {
@@ -97,13 +100,14 @@ export class DomRepertoireListView implements RepertoireListView {
     const progress = document.createElement('progress');
     progress.max = summary.moves;
     progress.value = summary.learned;
-    progress.setAttribute('aria-label', `${summary.learned} de ${summary.moves} jugadas aprendidas`);
+    progress.setAttribute('aria-label', `${summary.learned} de ${summary.moves} jugadas aprendidas de memoria`);
     const label = openingLabel(summary.name);
     card.append(textElement('span', COLOR_LABELS[summary.color], 'badge'), textElement('h3', label));
     if (label !== summary.name) card.append(textElement('p', summary.name, 'muted repertoire-original'));
     card.append(
       progress,
-      textElement('p', `${summary.learned} de ${count(summary.moves, 'jugada tuya aprendida', 'jugadas tuyas aprendidas')} · ${count(summary.lines, 'línea', 'líneas')}`, 'muted'),
+      textElement('p', `${summary.learned} de ${count(summary.moves, 'jugada tuya aprendida', 'jugadas tuyas aprendidas')} de memoria`, 'muted'),
+      textElement('p', `${count(summary.lines, 'línea', 'líneas')}: ${levelCountsText(summary.lineLevels)}`, 'muted'),
       this.cardActions(summary),
     );
     if (summary.due > 0) card.append(textElement('span', `${summary.due} para repasar`, 'due-chip'));
@@ -116,10 +120,13 @@ export class DomRepertoireListView implements RepertoireListView {
     const train = button(trainLabel(summary), 'button', () => {
       this.trainHandler(summary.id);
     });
+    const lines = button('Líneas', 'button button-secondary button-small', () => {
+      this.linesHandler(summary.id);
+    });
     const remove = button('Eliminar', 'button button-secondary button-small', () => {
       if (window.confirm(`¿Eliminar "${summary.name}" y todo su progreso? No se puede deshacer.`)) this.removeHandler(summary.id);
     });
-    actions.append(train, remove);
+    actions.append(train, lines, remove);
     return actions;
   }
 

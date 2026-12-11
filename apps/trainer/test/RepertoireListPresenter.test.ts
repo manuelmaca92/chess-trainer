@@ -8,11 +8,16 @@ class FakeListView implements RepertoireListView {
   repertoires: readonly RepertoireSummary[] = [];
   message: LibraryMessage | undefined;
   train: (id: string) => void = () => undefined;
+  lines: (id: string) => void = () => undefined;
   remove: (id: string) => void = () => undefined;
   import: (request: ImportRequest) => void = () => undefined;
 
   onTrain(handler: (id: string) => void): void {
     this.train = handler;
+  }
+
+  onShowLines(handler: (id: string) => void): void {
+    this.lines = handler;
   }
 
   onRemove(handler: (id: string) => void): void {
@@ -39,9 +44,15 @@ class FakeListView implements RepertoireListView {
 async function setup() {
   const view = new FakeListView();
   const trained: string[] = [];
-  const presenter = new RepertoireListPresenter({ trainer: openingsTrainer(new FakeClock()), view, onTrain: (id) => trained.push(id) });
+  const shown: string[] = [];
+  const presenter = new RepertoireListPresenter({
+    trainer: openingsTrainer(new FakeClock()),
+    view,
+    onTrain: (id) => trained.push(id),
+    onShowLines: (id) => shown.push(id),
+  });
   await presenter.start();
-  return { presenter, view, trained };
+  return { presenter, view, trained, shown };
 }
 
 describe('RepertoireListPresenter', () => {
@@ -66,17 +77,20 @@ describe('RepertoireListPresenter', () => {
     expect(view.repertoires).toEqual([]);
   });
 
-  it('elimina un repertorio y avisa a la app cuando quieres practicarlo', async () => {
-    const { view, trained } = await setup();
+  it('elimina un repertorio y avisa a la app cuando quieres practicarlo o ver sus líneas', async () => {
+    const { view, trained, shown } = await setup();
     view.import({ pgn: '1. d4 d5 2. Bf4 *', name: 'Sistema Londres', color: 'white' });
     await settle();
     const id = view.repertoires[0]?.id ?? '';
+    expect(view.repertoires[0]?.lineLevels).toMatchObject({ new: 1 });
 
     view.train(id);
+    view.lines(id);
     view.remove(id);
     await settle();
 
     expect(trained).toEqual([id]);
+    expect(shown).toEqual([id]);
     expect(view.repertoires).toEqual([]);
     expect(view.message).toEqual({ kind: 'removed', name: 'Sistema Londres' });
   });

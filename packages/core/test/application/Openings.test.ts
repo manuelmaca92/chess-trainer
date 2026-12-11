@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EmptyRepertoireError,
+  LineNotFoundError,
   OpeningNotFoundError,
   RepertoireNotFoundError,
   createOpeningsTrainer,
@@ -8,9 +9,11 @@ import {
   type DrillMode,
   type LineAssignment,
   type LineDrill,
+  type LineRecord,
   type NamedOpening,
   type OpeningCatalogSource,
   type OpeningsSettings,
+  type OpeningsTrainer,
 } from '../../src/index';
 import { FixedLibrary, InMemoryOpeningsRepository, LinesParser } from '../support/InMemoryOpenings';
 import { MoveSetBoard } from '../support/MoveSetBoard';
@@ -74,7 +77,8 @@ function drillOf(assignment: LineAssignment): LineDrill {
 function playThrough(drill: LineDrill): DrillMode[] {
   const modes: DrillMode[] = [];
   for (let step = drill.step; step.kind !== 'done'; step = drill.step) {
-    if (step.kind === 'ask') {
+    if (step.kind === 'again') drill.again();
+    else if (step.kind === 'ask') {
       modes.push(step.mode === 'retry' ? 'review' : step.mode);
       drill.answer(step.expected);
     } else {
@@ -83,6 +87,22 @@ function playThrough(drill: LineDrill): DrillMode[] {
     }
   }
   return modes;
+}
+
+/** Registra lo practicado y, si se vio alguna flecha, hace el repaso inmediato de memoria, como la app. */
+async function finishDrill(trainer: OpeningsTrainer, id: string, drill: LineDrill): Promise<LineRecord> {
+  const record = await trainer.record(id, drill.line.index, drill.outcomes);
+  if (!drill.needsRecall) return record;
+  const recall = drill.recall();
+  playThrough(recall);
+  return trainer.record(id, recall.line.index, recall.outcomes);
+}
+
+/** Aprende la siguiente línea que toca: la juega con flechas y la repite de memoria. */
+async function learnNextLine(trainer: OpeningsTrainer, id: string): Promise<LineRecord> {
+  const drill = drillOf(await trainer.nextLine(id));
+  playThrough(drill);
+  return finishDrill(trainer, id, drill);
 }
 
 describe('Entrenador de aperturas', () => {
@@ -98,7 +118,7 @@ describe('Entrenador de aperturas', () => {
   it('importar otra vez el mismo contenido no lo duplica ni pierde el progreso', async () => {
     const { trainer } = setup();
     const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
-    await trainer.record(summary.id, playThroughOutcomes(drillOf(await trainer.nextLine(summary.id))));
+    await learnNextLine(trainer, summary.id);
 
     const again = await trainer.importPgn(LONDON, { color: 'white', name: 'Mi Londres' });
 
@@ -119,13 +139,19 @@ describe('Entrenador de aperturas', () => {
 
     const first = drillOf(await trainer.nextLine(summary.id));
     expect(playThrough(first)).toEqual(['learn', 'learn', 'learn']);
-    const afterFirst = await trainer.record(summary.id, first.outcomes);
-    expect(afterFirst).toMatchObject({ learned: 3, fresh: 2, due: 0 });
-    expect(afterFirst.nextDueAt).toBe(new Date(clock.now().getTime() + 4 * HOUR).toISOString());
+    const afterFirst = await trainer.record(summary.id, first.line.index, first.outcomes);
+    expect(afterFirst).toMatchObject({ level: 'seen', summary: { learned: 0, fresh: 2, due: 0 } });
+    expect(afterFirst.summary.nextDueAt).toBe(new Date(clock.now().getTime() + 4 * HOUR).toISOString());
+
+    expect(first.needsRecall).toBe(true);
+    const recall = first.recall();
+    expect(playThrough(recall)).toEqual(['recall', 'recall', 'recall']);
+    const recalled = await trainer.record(summary.id, recall.line.index, recall.outcomes);
+    expect(recalled).toMatchObject({ level: 'learned', summary: { learned: 3, nextDueAt: afterFirst.summary.nextDueAt } });
 
     const second = drillOf(await trainer.nextLine(summary.id));
     expect(playThrough(second)).toEqual(['known', 'learn', 'learn']);
-    await trainer.record(summary.id, second.outcomes);
+    await finishDrill(trainer, summary.id, second);
 
     const idle = await trainer.nextLine(summary.id);
     expect(idle).toMatchObject({ kind: 'idle', newLimitReached: false, summary: { learned: 5, fresh: 0 } });
@@ -137,23 +163,84 @@ describe('Entrenador de aperturas', () => {
   it('un fallo al repasar vuelve a programar la jugada para pronto', async () => {
     const { trainer, clock } = setup();
     const { summary } = await trainer.importPgn('d2d4 d7d5 c1f4', { color: 'white' });
-    await trainer.record(summary.id, playThroughOutcomes(drillOf(await trainer.nextLine(summary.id))));
+    await learnNextLine(trainer, summary.id);
     clock.advanceHours(5);
-    await trainer.record(summary.id, playThroughOutcomes(drillOf(await trainer.nextLine(summary.id))));
+    await learnNextLine(trainer, summary.id);
     clock.advanceHours(25);
     const drill = drillOf(await trainer.nextLine(summary.id));
     expect(drill.answer(toUciMove('e2e4')).kind).toBe('wrong');
     playThrough(drill);
 
-    const after = await trainer.record(summary.id, drill.outcomes);
+    const after = await trainer.record(summary.id, drill.line.index, drill.outcomes);
 
-    expect(after.nextDueAt).toBe(new Date(clock.now().getTime() + 4 * HOUR).toISOString());
+    expect(after.summary.nextDueAt).toBe(new Date(clock.now().getTime() + 4 * HOUR).toISOString());
+    expect(after.level).toBe('seen');
+    expect(drill.needsRecall).toBe(true);
+  });
+
+  it('lista las líneas con su nivel, lo que toca repasar y la jugada más fallada', async () => {
+    const { trainer, clock } = setup();
+    const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
+    await learnNextLine(trainer, summary.id);
+    clock.advanceHours(5);
+    const review = drillOf(await trainer.nextLine(summary.id));
+    review.answer(toUciMove('e2e4'));
+    playThrough(review);
+    await finishDrill(trainer, summary.id, review);
+
+    const { lines, summary: overview } = await trainer.lines(summary.id);
+
+    expect(lines.map((report) => report.level)).toEqual(['learned', 'new']);
+    expect(lines[0]).toMatchObject({ moves: 3, due: 0, weakest: { lapses: 1, ply: { move: 'd2d4' } } });
+    // La segunda línea también empieza con 1.d4: comparte esa tarjeta y su fallo.
+    expect(lines[1]).toMatchObject({ moves: 3, due: 0, weakest: { lapses: 1, ply: { move: 'd2d4' } } });
+    expect(overview.lineLevels).toMatchObject({ learned: 1, new: 1 });
+  });
+
+  it('el examen pregunta todas tus jugadas aunque no toque, sin adelantar sus repasos', async () => {
+    const { trainer } = setup();
+    const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
+    const learned = await learnNextLine(trainer, summary.id);
+
+    const exam = drillOf(await trainer.exam(summary.id, 0));
+    expect(playThrough(exam)).toEqual(['check', 'check', 'check']);
+    const record = await finishDrill(trainer, summary.id, exam);
+
+    expect(exam.needsRecall).toBe(false);
+    expect(exam.outcomes.map((outcome) => outcome.grade)).toEqual(['recalled', 'recalled', 'recalled']);
+    expect(record).toMatchObject({ level: 'learned', summary: { nextDueAt: learned.summary.nextDueAt } });
+  });
+
+  it('un fallo en el examen manda esa jugada a repasar y pide repetir la línea de memoria', async () => {
+    const { trainer, clock } = setup();
+    const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
+    await learnNextLine(trainer, summary.id);
+    clock.advanceHours(1);
+
+    const exam = drillOf(await trainer.exam(summary.id, 0));
+    expect(exam.answer(toUciMove('c2c4')).kind).toBe('wrong');
+    playThrough(exam);
+    const failed = await trainer.record(summary.id, exam.line.index, exam.outcomes);
+    expect(failed.level).toBe('seen');
+    expect(failed.summary.nextDueAt).toBe(new Date(clock.now().getTime() + 3 * HOUR).toISOString());
+
+    expect(exam.needsRecall).toBe(true);
+    const recall = exam.recall();
+    playThrough(recall);
+    expect((await trainer.record(summary.id, recall.line.index, recall.outcomes)).level).toBe('learned');
+  });
+
+  it('no examina de una línea que no existe', async () => {
+    const { trainer } = setup();
+    const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
+
+    await expect(trainer.exam(summary.id, 7)).rejects.toThrow(LineNotFoundError);
   });
 
   it('respeta el límite de jugadas nuevas por día, salvo que pidas aprender más', async () => {
     const { trainer } = setup({ newMovesPerDay: 2 });
     const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
-    await trainer.record(summary.id, playThroughOutcomes(drillOf(await trainer.nextLine(summary.id))));
+    await learnNextLine(trainer, summary.id);
 
     expect(await trainer.nextLine(summary.id)).toMatchObject({ kind: 'idle', newLimitReached: true });
     expect((await trainer.nextLine(summary.id, { extraNew: true })).kind).toBe('drill');
@@ -198,7 +285,7 @@ describe('Entrenador de aperturas', () => {
   it('al borrar un repertorio se borra también su progreso', async () => {
     const { trainer, storage } = setup();
     const { summary } = await trainer.importPgn(LONDON, { color: 'white' });
-    await trainer.record(summary.id, playThroughOutcomes(drillOf(await trainer.nextLine(summary.id))));
+    await learnNextLine(trainer, summary.id);
 
     await trainer.remove(summary.id);
 
@@ -208,7 +295,3 @@ describe('Entrenador de aperturas', () => {
   });
 });
 
-function playThroughOutcomes(drill: LineDrill): LineDrill['outcomes'] {
-  playThrough(drill);
-  return drill.outcomes;
-}

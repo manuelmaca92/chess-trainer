@@ -5,6 +5,11 @@ export function moveListOf(plies: readonly LinePly[]): string {
   return plies.map((ply, index) => numbered(ply, index === 0)).join(' ');
 }
 
+/** Una jugada suelta con su número: "2. Bf4" o "7… Bb4". */
+export function moveLabel(ply: LinePly): string {
+  return numbered(ply, true);
+}
+
 function numbered(ply: LinePly, first: boolean): string {
   const [, side, , , , fullMove = '1'] = ply.before.fen.split(' ');
   const san = ply.before.describe(ply.move).san;

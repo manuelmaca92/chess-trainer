@@ -84,8 +84,25 @@ Un repertorio es un árbol de líneas: en cada posición donde te toca, **tu jug
 
 1. **Elige una apertura** en *Todas las aperturas* (ver abajo), uno de los repertorios listos (Sistema Londres con blancas; Caro-Kann y Eslava con negras) o importa el tuyo en PGN.
 2. **Aprender**: cada jugada nueva aparece con una flecha verde y la juegas tú. Si juegas otra, la app te lo dice y te la vuelve a pedir; aprendiendo no hay castigo.
-3. **Repasar**: cuando le toca a una jugada, la app te lleva a esa posición y te pregunta, ya sin flecha. Si fallas, ves la correcta con flecha, tienes que jugarla y esa jugada vuelve a empezar. Las jugadas que ya sabes y aún no tocan las juega la app para no hacerte perder tiempo.
-4. **Siguiente línea**: primero la línea con el repaso más atrasado; si no hay repasos pendientes, la siguiente con jugadas nuevas.
+3. **Repetir de memoria**: al terminar una línea en la que viste alguna flecha (una jugada nueva o la corrección de un fallo), la app la vuelve a empezar y te pide todas tus jugadas sin flechas. Si fallas, ves la correcta, la juegas y, al final, la línea empieza otra vez, hasta que salga sin fallos. Seguir una flecha no prueba que la sepas; jugarla de memoria, sí.
+4. **Repasar**: cuando le toca a una jugada, la app te lleva a esa posición y te pregunta, ya sin flecha. Si fallas, ves la correcta con flecha, tienes que jugarla y esa jugada vuelve a empezar. Las jugadas que ya sabes y aún no tocan las juega la app para no hacerte perder tiempo.
+5. **Siguiente línea**: primero la línea con el repaso más atrasado; si no hay repasos pendientes, la siguiente con jugadas nuevas.
+
+### Cómo saber si te sabes una línea
+
+**Líneas**, en cada repertorio, muestra todas sus líneas con su nivel, cuántas jugadas tuyas tienen, cuántas toca repasar y tu jugada más fallada (por ejemplo, *Más fallada: 7… Bb4 (3 veces)*).
+
+| Nivel | Qué significa |
+| --- | --- |
+| Nueva | Aún no la has jugado. |
+| Vista | La jugaste con la flecha, pero aún no de memoria. |
+| Aprendida | La jugaste entera de memoria, sin flechas. |
+| Consolidada | Aguantó sin fallos los repasos hasta el de 3 días. |
+| Dominada | Aguantó sin fallos los repasos hasta el de 2 semanas. |
+
+Una línea tiene el nivel de su jugada más floja: si dudas en una, no la sabes entera. Si fallas una jugada, vuelve al primer peldaño de los repasos y la línea baja con ella. En la tarjeta del repertorio, *jugadas aprendidas* cuenta solo las que ya jugaste de memoria.
+
+**Examinarme** te pide todas tus jugadas de una línea, sin flechas, aunque no toque repasarlas. Al terminar dice cuántas acertaste a la primera y cuáles fallaste. Acertar una que no tocaba no adelanta su repaso; fallarla la manda a repasar pronto, como en un repaso normal, y después toca repetir la línea de memoria. En una línea nueva el botón es **Aprender esta línea**, para elegir tú cuál aprender.
 
 ### Todas las aperturas
 
@@ -187,7 +204,7 @@ apps/                 Raíces de composición: arman las piezas y hablan con el 
   engine-lab/         Página web (Vite)
   trainer/            PWA de puzzles, aperturas y tus partidas (Vite + chessground)
     src/training/     Puzzles: presenter y puertos de la vista, sin DOM
-    src/openings/     Aperturas: presenters de tus repertorios, del explorador y de la práctica, sin DOM
+    src/openings/     Aperturas: presenters de tus repertorios, sus líneas, el explorador y la práctica, sin DOM
     src/games/        Mi juego: presenter y puertos (vista, pantalla encendida), sin DOM
     src/board/        Puerto del tablero, su estado y el historial que recorre la barra de jugadas
     src/sound/        Sonido de las jugadas: qué suena y el decorador del tablero
@@ -206,11 +223,13 @@ packages/core/        Sin dependencias de plataforma ni de librerías
                       Glicko-2, la partida de un puzzle (PuzzleRun) y, en openings/,
                       el catálogo de aperturas (OpeningCatalog), el repertorio
                       compilado (RepertoireBook), la repetición
-                      espaciada y la práctica de una línea (LineDrill); en games/,
+                      espaciada, la práctica de una línea (LineDrill) y el
+                      nivel de cada línea (LineMastery); en games/,
                       tus partidas, la calificación de tus jugadas, las
                       estadísticas y las reglas que encuentran tus puntos débiles
   application/        Casos de uso (GeneratePuzzles, StartTraining, PickNextPuzzle,
                       ImportRepertoire, CatalogOpenings, ChooseNextLine,
+                      StartLineExam, ListLines,
                       ImportGames, AnalyzeGames,
                       BuildWeaknessProfile…), la muestra de puzzles de otras
                       fuentes (PuzzleSampler) y sus puertos
@@ -228,7 +247,7 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 | --- | --- |
 | Puertos y adaptadores | `ChessEngine`, `ChessPosition`, `GameSource`, `PuzzleSink`, `PuzzleCatalog`, `TrainingRepository`, `RepertoireRepository`, `ReviewRepository`, `RepertoireParser`, `RepertoireLibrary`, `OpeningCatalogSource`, `GameArchive`, `GameRepository`, `EngineLauncher`, `TrainingFocusSource`, `Clock`, `BoardView`, `KeepAwake` |
 | Strategy | `SolverMovePolicy` (mate / ventaja), `DifficultyEstimator`, formatos JSON y JSONL, `PuzzleSelectionStrategy`, `PuzzleWeighting` (`WeaknessWeighting`), `ReviewScheduler` (escalera de intervalos), `LineSelectionStrategy` (repasos primero) |
-| Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale; los presenters solo la siguen |
+| Máquina de estados | `PuzzleRun` y `LineDrill`: el dominio decide qué jugada toca y qué vale (y si toca repetir la línea de memoria); los presenters solo la siguen |
 | Decorator | `SoundingBoard` envuelve cualquier tablero: dibuja lo mismo y, si lo nuevo es una jugada, la hace sonar. Los presenters no saben que hay sonido |
 | Composite | `CompositeThemeDetector` reúne detectores de temas independientes; `CompositePuzzleCatalog` junta los puzzles incluidos con los de tus partidas |
 | Specification | Reglas de calidad (`ConvertsAdvantage`, `NotTrivialRecapture`) y de puntos débiles (`FindingRule`: `WeakPhaseRule`, `TimePressureRule`…) |
@@ -239,7 +258,7 @@ Estas reglas no dependen de la disciplina: las comprueban las herramientas.
 | Anti-corruption layer | `ChessComGameMapper` traduce las partidas de Chess.com (códigos de resultado, ritmos, URL de aperturas, relojes del PGN) al modelo del dominio; `LichessPuzzleCsv` y `LichessOpeningsTsv` hacen lo mismo con los puzzles y el catálogo de aperturas de Lichess |
 | Iterator | `readTextLines` recorre un archivo de millones de líneas (comprimido o no) sin cargarlo en memoria; `bookChecks` recorre una partida contra tu repertorio; `PositionHistory` recorre las posiciones de un puzzle con las flechas |
 | Value Object | `Score`, `AnalysisLimit`, `UciMove`, `Glicko2Rating` |
-| Passive View | `BenchmarkPresenter`, `TrainerPresenter`, `RepertoireListPresenter`, `OpeningExplorerPresenter`, `LineDrillPresenter` y `GamesPresenter` deciden; las vistas `Dom…` y `ChessgroundBoard` solo pintan |
+| Passive View | `BenchmarkPresenter`, `TrainerPresenter`, `RepertoireListPresenter`, `RepertoireLinesPresenter`, `OpeningExplorerPresenter`, `LineDrillPresenter` y `GamesPresenter` deciden; las vistas `Dom…` y `ChessgroundBoard` solo pintan |
 | Unit of Work | `TrainingRepository.recordAttempt` guarda el intento y el nuevo rating en una sola transacción; borrar un repertorio borra también su progreso; el análisis de una partida se guarda junto con sus puzzles, y cambiar de cuenta borra todo lo de la anterior en una sola transacción |
 | Migraciones versionadas | `ChessTrainerDatabase`: cada versión de la base de datos es un paso; un teléfono con la versión 1 (solo puzzles) pasa a la 3 sin perder nada |
 

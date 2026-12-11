@@ -11,6 +11,7 @@ export {
 export {
   InvalidRepertoireError,
   RepertoireBook,
+  userKeysOf,
   type BookLine,
   type LinePly,
   type RepertoireConflict,
@@ -27,6 +28,7 @@ export {
 export {
   DrillStepError,
   LineDrill,
+  type AskMode,
   type DrillAnswer,
   type DrillGrade,
   type DrillMode,
@@ -35,8 +37,21 @@ export {
 } from './LineDrill';
 export {
   drillModeOf,
+  examModeOf,
   summarizeRepertoire,
-  userKeysOf,
   type ProgressByKey,
   type RepertoireSummary,
 } from './RepertoireProgress';
+export {
+  DEFAULT_MASTERY_THRESHOLDS,
+  MASTERY_LEVELS,
+  countLevels,
+  lineLevel,
+  moveLevel,
+  playedFromMemory,
+  reportLine,
+  type LevelCounts,
+  type LineReport,
+  type MasteryLevel,
+  type MasteryThresholds,
+} from './LineMastery';

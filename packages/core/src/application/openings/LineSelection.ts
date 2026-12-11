@@ -1,6 +1,6 @@
 import { isDue } from '../../domain/openings/SpacedRepetition';
-import type { BookLine, RepertoireBook } from '../../domain/openings/RepertoireBook';
-import { userKeysOf, type ProgressByKey } from '../../domain/openings/RepertoireProgress';
+import { userKeysOf, type BookLine, type RepertoireBook } from '../../domain/openings/RepertoireBook';
+import type { ProgressByKey } from '../../domain/openings/RepertoireProgress';
 
 export interface LineSelectionContext {
   readonly book: RepertoireBook;

@@ -1,6 +1,6 @@
-export type OpeningsScreen = 'list' | 'detail' | 'drill';
+export type OpeningsScreen = 'list' | 'detail' | 'lines' | 'drill';
 
-/** Las pantallas de la sección de aperturas: la lista, la ficha de una apertura y la práctica. Se ve solo una. */
+/** Las pantallas de aperturas: la lista, la ficha de una apertura, las líneas de un repertorio y la práctica. Se ve solo una. */
 export class OpeningsScreens {
   constructor(private readonly screens: Readonly<Record<OpeningsScreen, HTMLElement>>) {}
 

@@ -129,21 +129,28 @@ export { RepertoireBooks, RepertoireNotFoundError } from './application/openings
 export { CatalogOpenings, OpeningNotFoundError } from './application/openings/CatalogOpenings';
 export {
   AddFromLibrary,
-  ChooseNextLine,
   DEFAULT_OPENINGS_SETTINGS,
   EmptyRepertoireError,
   ImportRepertoire,
   ListRepertoires,
-  RecordLineResults,
   RemoveRepertoire,
   RepertoireSaver,
   type ImportOptions,
   type ImportResult,
-  type LineAssignment,
-  type NextLineOptions,
   type OpeningsContext,
   type OpeningsSettings,
 } from './application/openings/OpeningsUseCases';
+export {
+  ChooseNextLine,
+  LineNotFoundError,
+  ListLines,
+  RecordLineResults,
+  StartLineExam,
+  type LineAssignment,
+  type LineRecord,
+  type NextLineOptions,
+  type RepertoireLines,
+} from './application/openings/LinePractice';
 export { createOpeningsTrainer, type OpeningsDependencies, type OpeningsTrainer } from './application/openings/createOpeningsTrainer';
 
 // Aplicación: tus partidas (fase 4)

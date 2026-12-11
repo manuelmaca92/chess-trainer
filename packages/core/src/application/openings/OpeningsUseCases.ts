@@ -1,12 +1,9 @@
 import type { Color } from '../../domain/chess/Color';
-import { LineDrill, type DrillGrade, type DrillOutcome } from '../../domain/openings/LineDrill';
 import { repertoireIdOf, type Repertoire, type RepertoireDraft } from '../../domain/openings/Repertoire';
-import { drillModeOf, summarizeRepertoire, type RepertoireSummary } from '../../domain/openings/RepertoireProgress';
-import type { ReviewSchedule, ReviewScheduler } from '../../domain/openings/SpacedRepetition';
+import { summarizeRepertoire, type RepertoireSummary } from '../../domain/openings/RepertoireProgress';
 import type { Clock } from '../ports/Clock';
 import type { RepertoireLibrary, RepertoireParser, RepertoireRepository, ReviewRepository } from '../ports/OpeningsPorts';
-import type { LineSelectionStrategy } from './LineSelection';
-import { RepertoireNotFoundError, introducedInLastDay, progressOf, type RepertoireBooks } from './RepertoireBooks';
+import { RepertoireNotFoundError, progressOf, type RepertoireBooks } from './RepertoireBooks';
 
 export interface OpeningsSettings {
   /** Límite blando de jugadas nuevas por día: aprender demasiadas a la vez hace que se olviden. */
@@ -32,15 +29,6 @@ export interface ImportResult {
   readonly summary: RepertoireSummary;
   readonly skippedChapters: number;
 }
-
-export interface NextLineOptions {
-  /** Aprender jugadas nuevas aunque ya se haya llegado al límite del día. */
-  readonly extraNew?: boolean;
-}
-
-export type LineAssignment =
-  | { readonly kind: 'drill'; readonly drill: LineDrill; readonly summary: RepertoireSummary }
-  | { readonly kind: 'idle'; readonly summary: RepertoireSummary; readonly newLimitReached: boolean };
 
 const COLOR_NAMES: Readonly<Record<Color, string>> = { white: 'blancas', black: 'negras' };
 const DEFAULT_NAME = 'Repertorio sin nombre';
@@ -120,49 +108,5 @@ export class RemoveRepertoire {
   async execute(id: string): Promise<void> {
     await this.context.repertoires.remove(id);
     this.context.books.forget(id);
-  }
-}
-
-/** Elige la siguiente línea y prepara su práctica con el modo de cada jugada según su repaso. */
-export class ChooseNextLine {
-  constructor(
-    private readonly context: OpeningsContext,
-    private readonly selection: LineSelectionStrategy,
-    private readonly settings: OpeningsSettings,
-  ) {}
-
-  async execute(id: string, options: NextLineOptions = {}): Promise<LineAssignment> {
-    const { reviews, books, clock } = this.context;
-    const [book, progress] = await Promise.all([books.get(id), progressOf(reviews, id)]);
-    const now = clock.now();
-    const limitReached = introducedInLastDay(progress, now) >= this.settings.newMovesPerDay;
-    const line = this.selection.choose({ book, progress, now, allowNew: options.extraNew === true || !limitReached });
-    const summary = summarizeRepertoire(book, progress, now);
-    if (line === undefined) return { kind: 'idle', summary, newLimitReached: limitReached && summary.fresh > 0 };
-    const drill = LineDrill.start(line, (key) => drillModeOf(progress.get(key), now));
-    return { kind: 'drill', drill, summary };
-  }
-}
-
-/** Reprograma cada jugada practicada según cómo te fue con ella. */
-export class RecordLineResults {
-  constructor(
-    private readonly context: OpeningsContext,
-    private readonly scheduler: ReviewScheduler,
-  ) {}
-
-  async execute(id: string, outcomes: readonly DrillOutcome[]): Promise<RepertoireSummary> {
-    const { reviews, books, clock } = this.context;
-    const [book, progress] = await Promise.all([books.get(id), progressOf(reviews, id)]);
-    const now = clock.now();
-    const entries = outcomes.map(({ key, grade }) => ({ repertoireId: id, key, schedule: this.next(progress.get(key), grade, now) }));
-    await reviews.saveProgress(entries);
-    for (const entry of entries) progress.set(entry.key, entry.schedule);
-    return summarizeRepertoire(book, progress, now);
-  }
-
-  private next(current: ReviewSchedule | undefined, grade: DrillGrade, now: Date): ReviewSchedule {
-    if (current === undefined || grade === 'learned') return this.scheduler.introduce(now);
-    return this.scheduler.review(current, grade, now);
   }
 }

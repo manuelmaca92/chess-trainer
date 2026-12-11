@@ -8,6 +8,11 @@ export interface ReviewSchedule {
   readonly introducedAt: string;
   readonly reviews: number;
   readonly lapses: number;
+  /**
+   * Si la última vez que la practicaste la jugaste de memoria, sin flecha. Lo pone la práctica, no el
+   * algoritmo de repasos. Falta en el progreso guardado antes de existir: ver `playedFromMemory`.
+   */
+  readonly recalled?: boolean;
 }
 
 /** El progreso de una tarjeta: tu jugada en una posición de un repertorio. */
